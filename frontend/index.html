@@ -6859,7 +6859,7 @@ regress y treated external x, level(90)</code></pre>
   </section>
   <section id="mcdaanalyze" class="panel">
     <h1 data-en="③ Doing it: build the matrix, weight, aggregate">③ 實際做：建矩陣、給權重、合成</h1>
-    <div class="card info"><h3 data-en="Workflow">流程</h3><p data-en="Define criteria and an explicit scoring scale, fill the performance matrix, elicit weights (swing weighting, AHP pairwise, or stakeholder panels), normalise, aggregate, then run a sensitivity analysis on the weights. Document who set the weights and why.">定義準則與明確的評分尺度、填好績效矩陣、引出權重（swing weighting、AHP 兩兩比較、或利害關係人小組）、正規化、合成，再對權重做敏感度分析。記錄是誰、為何這樣設權重。</p></div>
+    <div class="card info"><h3 data-en="Workflow">流程</h3><p data-en="Define criteria and an explicit scoring scale, fill the performance matrix, elicit weights (swing weighting, AHP pairwise, or stakeholder panels), normalise, aggregate, then run a sensitivity analysis on the weights. Document who set the weights and why.">定義準則與明確的評分尺度、填好績效矩陣、引出權重（搖擺加權法 swing weighting、AHP 兩兩比較、或利害關係人小組）、正規化、合成，再對權重做敏感度分析。記錄是誰、為何這樣設權重。</p></div>
     <hr class="merge-sep" />
     <h2 class="merge-sas" data-en="Code (SAS · R · Stata): Multi-Criteria Decision Analysis (Weighted-Sum Benefit-Risk)">程式（SAS · R · Stata）：多準則決策分析（加權總和效益-風險）</h2>
     <!-- code-src hidden by the citation audit: the code here is our own
@@ -7297,7 +7297,7 @@ twoway (scatter response dose) (line phat dose, sort)</code></pre>
   <div class="cards cards-3">
     <div class="card"><h3 data-en="① Image / omics phenotyping">① 影像／體學表型判讀</h3><p data-en="Deep models score subtle morphological or molecular phenotypes from microscopy and omics far faster and more reproducibly than manual scoring, giving sensitive, unbiased outcome measurements. Limit: a learned phenotype is only as meaningful as the labels and biology behind it — validate against ground truth.">深度模型能從顯微影像與體學評分細微的形態或分子表型，比人工評分更快、更可重現，提供敏感且無偏的結果量測。限制：學出來的表型只和它背後的標註與生物學一樣可靠，要對照金標準驗證。</p></div>
     <div class="card"><h3 data-en="② High-content screening triage">② 高內涵篩選分流</h3><p data-en="In large screens, ML ranks wells/conditions so scarce bench effort goes to the most promising hits and obvious artifacts are filtered out. Limit: this is prioritization, not proof — every ML-flagged hit still needs a randomized confirmatory experiment, and the ranking can inherit screen-specific batch biases.">在大規模篩選中，ML 把孔位／條件排序，讓稀缺的實驗檯資源用在最有希望的命中、並濾掉明顯偽影。限制：這是排序、不是證明，每個被 ML 標出的命中仍需隨機化的確認實驗，且排序可能繼承篩選特有的批次偏誤。</p></div>
-    <div class="card"><h3 data-en="③ In-silico pre-screen">③ 電腦端預篩</h3><p data-en="Structure- and ML-based models predict binding, toxicity or activity to narrow a chemical or genetic space before any bench work, saving reagents and time. Limit: predictions are correlational and only as good as the training chemistry — they suggest what to test, never substitute for the wet lab readout.">以結構與 ML 為基礎的模型預測結合、毒性或活性，在動手實驗前先縮小化學或基因空間，省試劑與時間。限制：預測是相關性的、且只和訓練化學一樣好，它建議「該測什麼」，永遠不取代濕式實驗的讀數。</p></div>
+    <div class="card"><h3 data-en="③ In-silico pre-screen">③ 電腦端預篩</h3><p data-en="Structure- and ML-based models predict binding, toxicity or activity to narrow a chemical or genetic space before any bench work, saving reagents and time. Limit: predictions are correlational and only as good as the training chemistry — they suggest what to test, never substitute for the wet lab readout.">以結構與 ML 為基礎的模型預測結合力、毒性或活性，在動手實驗前先縮小化學或基因空間，省試劑與時間。限制：預測是相關性的、且只和訓練化學一樣好，它建議「該測什麼」，永遠不取代濕式實驗的讀數。</p></div>
   </div>
 </section>
   <section id="wetlabwhatif" class="panel">
