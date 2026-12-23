@@ -3610,7 +3610,7 @@ const FULLMAP = {
           forks: [
             { edge: { zh: "合併多篇 · 兩種治療頭對頭", en: "pool many · two head-to-head" },
               leaves: [{ key: "rSRMA", cond: { zh: "系統性回顧找出所有研究，再合併（固定／隨機效果、I²、GRADE）", en: "systematically find all studies, then pool (fixed/random effects, I², GRADE)" }, tag: "SR-MA ✓", kind: "tb", method: "srma" }] },
-            { edge: { zh: "合併多篇 · 三個以上、少直接對決", en: "pool many · 3+, few head-to-head" },
+            { edge: { zh: "合併多篇 · 三個以上、少頭對頭", en: "pool many · 3+, few head-to-head" },
               leaves: [{ key: "rNMA", cond: { zh: "用直接＋間接證據連成網路（可傳遞性＋一致性）", en: "connect direct + indirect evidence into a network (transitivity + coherence)" }, tag: "NMA ✓", kind: "tb", method: "nma" }] },
             { edge: { zh: "借一篇當對照臂 · 只有彙總結果", en: "borrow one as the control arm · summary results only" },
               leaves: [{ key: "rEXTCTRL", cond: { zh: "自己只有治療臂（單臂／罕病），把外部研究當對照組", en: "you have only a treated arm (single-arm / rare disease); borrow an external study as the control" }, tag: "外部對照 ✓", kind: "tb", method: "extctrl" }] },
