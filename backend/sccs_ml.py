@@ -1,26 +1,45 @@
-"""SCCS ⑤『用 AI 強化』—— a GENUINE machine-learning demo (real scikit-learn).
+"""Synthetic SCCS-inspired event-location classification, not a clinical risk model.
 
-對應文獻：Xu, Chen, Zeng & Wang (2022, Statistics in Medicine 41) —— <b>self-matched
-learning</b>：用「同一個人前後比」的自我對照訊號＋機器學習，去找出<b>效應的異質性</b>、
-建構<b>個人化的治療決策規則</b>。標準 SCCS 只給<b>一個平均 IRR</b>；當不同人的危險窗風險其實差很多
-（效應修飾）時，平均值會把高風險亞群藏起來。把每個人的自我對照結果交給隨機森林，就能依基線特徵
-把<b>高風險亞群</b>標出來
+Fixed positive person-time in each period makes the two-bin conditional
+probability equivalent to a simple rate-ratio model. The held-out subgroup
+exercise illustrates heterogeneity, not a reproduction of Xu et al. (2022,
+doi:10.1002/sim.9426) or an individualized treatment decision rule.
 """
 from __future__ import annotations
 
 import numpy as np
-
 from i18n import t
 
 
+def _risk_person_time(vacc, obs, risk):
+    """Number of observed integer days intersecting days 1..risk after vaccination."""
+    return np.maximum(0, np.minimum(obs, vacc + risk + 1) - np.maximum(0, vacc + 1))
+
+
+def _fixed_person_time(vacc, obs, risk):
+    e_risk = _risk_person_time(vacc, obs, risk)
+    e_base = obs - e_risk
+    # Fail closed if the teaching generator changes: the aggregate rate ratio
+    # below equals the conditional estimate only with these common durations.
+    if risk <= 0 or obs <= risk or not (np.all(e_risk == risk) and np.all(e_base == obs - risk)):
+        raise ValueError("This synthetic demo requires identical positive risk and baseline person-time.")
+    return e_risk, e_base
+
+
+def _group_summary(mask, e_risk, e_base, in_risk):
+    """Descriptive held-out group estimate; common fixed person-time only."""
+    n = int(mask.sum())
+    er, eb = float(e_risk[mask].sum()), float(e_base[mask].sum())
+    nr = int(in_risk[mask].sum())
+    nb = n - nr
+    irr = (nr / er) / (nb / eb) if er > 0 and eb > 0 and nr > 0 and nb > 0 else None
+    return {"n": n, "n_risk": nr, "n_base": nb, "risk_time": er, "baseline_time": eb,
+            "irr": round(float(irr), 2) if irr is not None else None}
+
+
 def self_matched_demo(seed=31, lang="zh"):
-    """Real sklearn. Each case contributes a within-person self-controlled label (did the
-    event fall in the risk window?). The true risk-window effect is HETEROGENEOUS — much
-    larger in one subgroup (an interaction of two baseline features). A single pooled IRR
-    averages it away; a random forest on the self-matched labels recovers WHO is high-risk
-    (higher held-out AUC + a clear subgroup IRR), in the spirit of Xu et al. 2022."""
+    """Predict event location conditional on one event, using synthetic cases only."""
     from sklearn.ensemble import RandomForestClassifier
-    from sklearn.linear_model import LogisticRegression
     from sklearn.metrics import roc_auc_score
 
     rng = np.random.default_rng(seed)
@@ -30,66 +49,65 @@ def self_matched_demo(seed=31, lang="zh"):
     male = rng.integers(0, 2, n).astype(float)
     biomarker = rng.normal(0, 1, n)
     vacc = rng.integers(30, OBS - 90, n).astype(float)
-    e_risk = np.minimum(OBS, vacc + RISK) - (vacc + 1)
-    e_base = OBS - e_risk
-    # HETEROGENEOUS true IRR: high only for young males (an interaction), low otherwise
+    e_risk, e_base = _fixed_person_time(vacc, OBS, RISK)
+    # Known heterogeneity of the simulated event-location probabilities.
     high = ((age < 40) & (male == 1)).astype(float)
     irr_i = np.where(high == 1, 9.0, 1.2)
     p_risk = (e_risk * irr_i) / (e_base + e_risk * irr_i)
-    in_risk = (rng.random(n) < p_risk).astype(int)            # the self-matched label
+    in_risk = (rng.random(n) < p_risk).astype(int)
 
     X = np.column_stack([age, male, biomarker])
-    ntr = int(0.7 * n); idx = rng.permutation(n); tr, te = idx[:ntr], idx[ntr:]
-    # a random forest learns WHO tends to have the event in the risk window (self-matched
-    # label), automatically finding the age×sex interaction a main-effects model misses
-    rf = RandomForestClassifier(n_estimators=400, max_depth=7, min_samples_leaf=12, random_state=seed).fit(X[tr], in_risk[tr])
-    auc_rf = float(roc_auc_score(in_risk[te], rf.predict_proba(X[te])[:, 1]))
-    # use the forest's predicted risk to flag the top-quintile high-risk group, then
-    # estimate each group's own within-person IRR (crude, person-time weighted)
-    score = rf.predict_proba(X)[:, 1]
-    flag = score >= np.quantile(score, 0.80)
-    def crude_irr(mask):
-        er = e_risk[mask].sum(); eb = e_base[mask].sum()
-        nr = in_risk[mask].sum(); nb = int(mask.sum()) - nr
-        return (nr / er) / (nb / eb) if er and eb and nb else float("nan")
-    irr_hi = crude_irr(flag); irr_lo = crude_irr(~flag); pooled = crude_irr(np.ones(n, bool))
-
+    ntr = int(0.7 * n)
+    idx = rng.permutation(n)
+    tr, te = idx[:ntr], idx[ntr:]
+    if np.unique(in_risk[tr]).size < 2:
+        raise ValueError("Training data need both event locations.")
+    rf = RandomForestClassifier(n_estimators=400, max_depth=7, min_samples_leaf=12,
+                                random_state=seed).fit(X[tr], in_risk[tr])
+    threshold = float(np.quantile(rf.predict_proba(X[tr])[:, 1], 0.80))
+    score = rf.predict_proba(X[te])[:, 1]
+    flag = score >= threshold
+    auc_rf = float(roc_auc_score(in_risk[te], score)) if np.unique(in_risk[te]).size == 2 else None
+    # All displayed rates use the same held-out case set; no training labels enter.
+    gr = [_group_summary(mask, e_risk[te], e_base[te], in_risk[te])
+          for mask in (np.ones(len(te), bool), flag, ~flag)]
+    pooled, irr_hi, irr_lo = (g["irr"] for g in gr)
+    nflag = int(flag.sum())
+    flagged_fraction = nflag / len(te)
     imp = rf.feature_importances_
     feat = [t(lang, "年齡", "age"), t(lang, "性別", "sex"), t(lang, "生物標記", "biomarker")]
     importance = [{"name": feat[i], "value": round(float(imp[i]), 3)} for i in range(3)]
 
+    def fmt(v, digits=2):
+        return t(lang, "無法估計", "not estimable") if v is None else f"{v:.{digits}f}"
+
     return {
         "key": "self_matched",
-        "title": t(lang, "自我對照 × 機器學習：找出高風險亞群（真的跑 ML）",
-                   "Self-matched learning: find the high-risk subgroup (real ML)"),
-        "auc_rf": round(auc_rf, 3),
-        "pooled_irr": round(pooled, 2), "irr_high": round(irr_hi, 2), "irr_low": round(irr_lo, 2),
-        "bars": {"labels": [t(lang, "整體（單一 IRR）", "pooled (single IRR)"),
-                            t(lang, "ML 標出的高風險亞群", "ML-flagged high-risk subgroup"),
-                            t(lang, "其餘", "everyone else")],
-                 "values": [round(pooled, 2), round(irr_hi, 2), round(irr_lo, 2)]},
+        "title": t(lang, "合成病例：事件位置的機器學習與異質性",
+                   "Synthetic cases: ML and event-location heterogeneity"),
+        "auc_rf": round(auc_rf, 3) if auc_rf is not None else None,
+        "pooled_irr": pooled, "irr_high": irr_hi, "irr_low": irr_lo,
+        "n_train": len(tr), "n_test": len(te), "n_flagged": nflag,
+        "flagged_fraction": flagged_fraction, "threshold": threshold,
+        "risk_days": int(RISK), "baseline_days": int(OBS - RISK), "groups": gr,
+        "bars": {"labels": [t(lang, "留出樣本整體", "held-out overall"),
+                            t(lang, "留出樣本標記組", "held-out flagged"),
+                            t(lang, "留出樣本其餘", "held-out remainder")],
+                 "values": [pooled, irr_hi, irr_lo]},
         "importance": importance,
-        "plain": t(
-            lang,
-            "標準 SCCS 只回一個<b>平均 IRR</b>；但若危險窗的風險其實"
-            "<b>因人而異</b>（效應修飾——這裡只有「年輕男性」風險特別高），平均值就把高風險亞群<b>稀釋藏起來</b>。"
-            "把每個人的<b>自我對照標籤</b>（事件有沒有落在危險窗）交給<b>隨機森林</b>（Xu 等 2022 的 self-matched "
-            "learning 精神），它會自動抓到「年齡 × 性別」的交互作用、依基線特徵把<b>高風險亞群</b>標出來：再分別"
-            "估每群自己的 IRR，整體的單一數字就被拆成天差地遠的兩群——這正是個人化決策規則的起點。",
-            "Standard SCCS returns a single "
-            "<b>pooled IRR</b>; but if the risk-window effect is actually <b>heterogeneous</b> (effect modification — here it "
-            "is large only for young males), the average <b>hides the high-risk subgroup</b>. Feeding each case's "
-            "<b>self-matched label</b> (did the event fall in the risk window?) to a <b>random forest</b> (the spirit of Xu "
-            "et al. 2022's self-matched learning) automatically captures the age × sex interaction and flags the "
-            "<b>high-risk subgroup</b> by baseline features; estimating each group's own IRR splits the single pooled number "
-            "into two very different subgroups — the starting point for a personalized decision rule.",
-        ),
-        "reading": t(
-            lang,
-            f"整體只看到單一 <b>IRR ≈ {pooled:.2f}</b>；機器學習依基線特徵把它拆開——標出的高風險亞群 "
-            f"<b>IRR ≈ {irr_hi:.2f}</b>、其餘僅 ≈ {irr_lo:.2f}（森林預測『事件落在危險窗』的留出 AUC ≈ {auc_rf:.3f}）。",
-            f"The pooled analysis sees a single <b>IRR ≈ {pooled:.2f}</b>; ML splits it by baseline features — the flagged "
-            f"high-risk subgroup has <b>IRR ≈ {irr_hi:.2f}</b> vs ≈ {irr_lo:.2f} for the rest (the forest's held-out AUC for "
-            f"'event in the risk window' ≈ {auc_rf:.3f}).",
-        ),
+        "plain": t(lang,
+            "合成病例每人固定危險窗 56 天、基線 309 天。每人模擬一次事件落於哪一期，並設定異質性；"
+            "隨機森林只用訓練資料配適，在訓練分數第 80 百分位設定門檻，再於留出樣本比較事件位置與 IRR。"
+            "相同固定人時才可用此處聚合速率比。這不是個人絕對風險、臨床決策規則或 Xu 等方法的實作。",
+            "Each synthetic case has 56 risk days and 309 baseline days. The single event's period is simulated with heterogeneous IRRs. "
+            "The forest and 80th-percentile score threshold use training data only; event-location prediction and subgroup IRRs use held-out cases. "
+            "The aggregate rate ratio is valid here because period lengths are identical across cases. "
+            "This is not absolute individual risk, a clinical decision rule or an implementation of Xu et al."),
+        "reading": t(lang,
+            f"留出樣本 {len(te)} 人，標記 {nflag} 人（{flagged_fraction:.1%}，留出分數分布與同分可使比例不等於 20%）。"
+            f"整體 IRR {fmt(pooled)}；標記組 {fmt(irr_hi)}，其餘 {fmt(irr_lo)}。事件落在危險窗的 AUC {fmt(auc_rf,3)}。"
+            "單次合成示範，非臨床個人風險。",
+            f"Held-out cases: {len(te)}; flagged {nflag} ({flagged_fraction:.1%}; test-score distribution and ties can affect the fraction; it need not be 20%). "
+            f"Overall IRR {fmt(pooled)}; flagged {fmt(irr_hi)}, remainder {fmt(irr_lo)}. Event-in-risk-window AUC {fmt(auc_rf,3)}. "
+            "One synthetic run, not clinical individual risk."),
     }

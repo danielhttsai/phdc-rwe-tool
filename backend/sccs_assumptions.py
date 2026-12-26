@@ -1,7 +1,7 @@
 """SCCS assumption checks C1–C5 (Farrington; Whitaker, Farrington & Musonda 2006;
 Petersen, Douglas & Whitaker 2016; sccs-studies.info). Most are design assumptions and
-untestable from data alone (blue info cards); the testable one is having enough events
-in the risk window vs baseline.
+untestable from data alone (blue info cards); the numerical check concerns
+within-case estimability, not proof of design validity.
 
 Each check returns {id, title, status, headline, plain, term, metrics:[...]};
 run_dashboard returns {"checks": [...]}.
@@ -14,9 +14,10 @@ import sccs_core
 from i18n import t
 
 
-def run_dashboard(df, lang="zh"):
-    res = sccs_core.full_sccs(df, lang=lang)
-    return {"checks": [
+def run_dashboard(df, lang="zh", risk_days=None):
+    res = sccs_core.full_sccs(df, risk_days=risk_days, lang=lang)
+    return {"risk_days": res["risk_days"], "n_cases": res["n_cases"], "n_risk": res["n_risk"],
+            "n_base": res["n_base"], "fit_status": res["fit_status"], "checks": [
         _c1_event_exposure(lang),
         _c2_event_observation(res, lang),
         _c3_risk_window(lang),
@@ -52,22 +53,17 @@ def _c1_event_exposure(lang="zh"):
 def _c2_event_observation(res, lang="zh"):
     return {
         "id": "C2",
-        "title": t(lang, "事件會不會中斷觀察期？（罕見／可復發 vs 致死）",
-                   "Does the event curtail the observation period? (rare/recurrent vs fatal)"),
+        "title": t(lang, "事件會不會中斷或改變觀察期？",
+                   "Does the event curtail or otherwise change observation?"),
         "status": "info",
-        "headline": t(lang, "標準 SCCS 假設事件不縮短觀察期；事件罕見或可復發時成立，致死性事件需用修正版。",
-                      "Standard SCCS assumes the event doesn't shorten observation; fine for rare or recurrent events, but fatal events need a modified version."),
-        "plain": t(
-            lang,
-            "若事件會<b>結束觀察</b>（例如死亡），那「事件之後的時間」就被截掉，標準 SCCS 會偏。當事件<b>罕見</b>"
-            "（截掉的時間很少）或<b>可復發</b>時，影響可忽略；致死性、非復發事件則要用<b>事件相依觀察期</b>的修正版"
-            "（如 Farrington 2011）。",
-            "If the event <b>ends observation</b> (e.g. death), the time after the event is truncated and standard SCCS is "
-            "biased. When the event is <b>rare</b> (little time truncated) or <b>recurrent</b>, the effect is negligible; for "
-            "fatal, non-recurrent events use a modified SCCS with <b>event-dependent observation periods</b> (Farrington 2011).",
-        ),
-        "term": t(lang, "事件相依觀察期＝事件本身會「結束」這個人的可觀察時間（最典型是死亡），導致事件之後的時間被截掉、資料不完整，需要用修正版把這個截斷一起算進去。可復發 vs 非復發事件＝同一個人能不能再發生第二次：可復發（如反覆癲癇發作）不會因為一次事件就終止觀察、影響很小；非復發又致死的事件最麻煩，標準 SCCS 會偏。",
-                  "Event-dependent observation period = the event itself ends the person's observable time (death being the classic case), so the time after the event gets cut off and the data is incomplete — a modified version is needed to account for that truncation. Recurrent vs non-recurrent event = whether the same person can have it again: recurrent ones (like repeated seizures) don't end observation after one event and barely matter, while a fatal non-recurrent event is the troublesome case that biases standard SCCS."),
+        "headline": t(lang, "標準 SCCS 假設事件不影響觀察期的長度；罕見或可復發事件並不保證此假設成立。",
+                      "Standard SCCS assumes observation length is not affected by the event; rarity or recurrence does not guarantee this."),
+        "plain": t(lang,
+            "若事件導致觀察提前終止（例如死亡或失去追蹤），事件後的潛在觀察時間可能被截斷。應查核觀察期的形成機制，依情境考慮<b>事件相依觀察期</b>的 SCCS 延伸方法。",
+            "If the event leads to earlier observation end (e.g. death or loss to follow-up), potential post-event time can be truncated. Examine how observation periods are defined and consider an <b>event-dependent observation</b> SCCS extension when appropriate."),
+        "term": t(lang,
+            "這與復發事件彼此獨立、或非復發事件足夠罕見的假設不同。本例每人只有一次事件；不能從病例資料判斷母群事件是否罕見，也不能僅靠分割人時修正事件相依觀察。",
+            "This is distinct from independent recurrence or sufficiently rare non-recurrent events. This example has one event per person; case-only data cannot establish event rarity in the source population, and splitting person-time alone does not correct event-dependent observation."),
         "metrics": [],
     }
 
@@ -121,33 +117,30 @@ def _c4_timevarying(lang="zh"):
 
 
 def _c5_counts(res, lang="zh"):
-    nr, nb = res["n_risk"], res["n_base"]
+    nr, nb = res["n_informative_risk"], res["n_informative_base"]
     metrics = [
-        {"name": t(lang, "事件落在危險窗 / 基線", "events in risk window / baseline"), "value": f"{nr} / {nb}",
-         "note": t(lang, "危險窗事件太少→IRR 不穩、區間爆寬", "too few risk-window events → unstable IRR, wide interval")},
-        {"name": t(lang, "總 case 數", "total cases"), "value": res["n_cases"], "note": ""},
+        {"name": t(lang, "有比較資訊的事件：危險窗 / 基線", "informative events: risk / baseline"),
+         "value": f"{nr} / {nb}", "note": ""},
+        {"name": t(lang, "有比較資訊的個案 / 總個案", "informative cases / all cases"),
+         "value": f"{res['n_informative']} / {res['n_cases']}", "note": ""},
     ]
-    if nr >= 50:
-        status, head = "green", t(lang, "危險窗事件充足，IRR 估得穩。", "Plenty of risk-window events — the IRR is stable.")
-    elif nr >= 15:
-        status, head = "amber", t(lang, "危險窗事件偏少，IRR 較不穩、區間偏寬。",
-                                  "Few risk-window events — the IRR is unstable and the interval is wide.")
+    if res["fit_status"] == "ok":
+        status, head = "info", t(lang, "可得到有限估計值；請檢視信賴區間及資訊量。",
+                                 "A finite estimate exists; inspect the confidence interval and information.")
+        metrics.append({"name": t(lang, "條件式資訊量", "conditional information"),
+                        "value": f"{res['information']:.4g}", "note": ""})
+        metrics.append({"name": t(lang, "log IRR 標準誤", "log IRR standard error"),
+                        "value": f"{res['se']:.4g}", "note": ""})
     else:
-        status, head = "red", t(lang, "危險窗事件太少，IRR 極不穩、不可靠。",
-                                "Too few risk-window events — the IRR is very unstable and unreliable.")
+        status, head = "red", res["interpretation"]
     return {
         "id": "C5",
-        "title": t(lang, "危險窗裡的事件夠多嗎？（可檢驗）", "Enough events in the risk window? (testable)"),
+        "title": t(lang, "IRR 是否可估計？（個案內比較資訊）", "Is the IRR estimable? (within-case information)"),
         "status": status, "headline": head,
-        "plain": t(
-            lang,
-            "SCCS 的全部資訊來自『事件落在危險窗 vs 基線』的<b>對比</b>。若<b>落在危險窗的事件很少</b>（事件罕見、"
-            "危險窗很短、或真的沒效應），IRR 就估得很不穩、信賴區間爆寬。延長收案、累積更多 case 可改善。",
-            "All of SCCS's information comes from the <b>contrast</b> of events in the risk window vs baseline. If <b>few events "
-            "fall in the risk window</b> (rare event, short window, or truly no effect), the IRR is unstable and the interval "
-            "blows up. Accruing more cases helps.",
-        ),
-        "term": t(lang, "條件式資訊量＝這個分析「實際上有多少有效情報」可拿來估 IRR；SCCS 只靠每個人事件落在危險窗或基線的對比，所以真正的情報量取決於有多少事件落進危險窗，而非總人數有多大。危險窗事件數＝實際落在危險窗裡的事件件數，這個數字太小（事件罕見、窗很短、或真的沒效應），IRR 就會極不穩、信賴區間爆寬。",
-                  "Conditional information = how much usable evidence the analysis actually has to estimate the IRR; SCCS relies only on the contrast of each person's event falling in the risk window versus baseline, so the real information depends on how many events land in the risk window, not on the total headcount. Risk-window event count = the actual number of events that fall inside the risk window; when this is too small (rare event, short window, or truly no effect), the IRR becomes very unstable and the confidence interval blows up."),
+        "plain": t(lang,
+            "只有同時具有危險窗與基線人時的個案才提供估計資訊。若這些個案的事件全在同一時期，無有限最大概似估計值；沒有兩期人時的個案則無比較資訊。事件總數本身不能保證精確度。",
+            "Only cases with both risk and baseline person-time inform the estimate. If all their events occur in one period, there is no finite maximum-likelihood estimate. Cases with only one period contribute no contrast. Event counts alone do not guarantee precision."),
+        "term": t(lang, "條件式資訊量為概似函數曲率，與 log IRR 標準誤相關。可估計不等於符合研究設計假設。",
+                  "Conditional information is the curvature of the likelihood and determines the log-IRR standard error. Estimability does not establish that the study design assumptions hold."),
         "metrics": metrics,
     }

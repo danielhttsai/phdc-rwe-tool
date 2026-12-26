@@ -3811,9 +3811,10 @@ quit;
     </div>
 
     <div id="sccsColMap" class="colmap hidden">
+      <p class="muted" data-en="CSV: one event per person, integer days, obs_start inclusive and obs_end exclusive; optional unique pid. Select distinct vaccination and event columns.">CSV 每人一列且一次事件、整數天，obs_start 含起日、obs_end 不含訖日；可提供唯一 pid。請選不同的接種日與事件日欄位。</p>
       <div class="field"><label data-en="Vaccination day">接種日</label><select id="sccsSelVacc"></select></div>
       <div class="field"><label data-en="Event day">事件日</label><select id="sccsSelEvent"></select></div>
-      <div class="field"><label data-en="Risk window (days)">危險窗（天）</label><input type="number" id="sccsRiskDays" value="28" min="1" max="180" /></div>
+      <div class="field"><label data-en="Risk window (days)">危險窗（天）</label><input type="number" id="sccsRiskDays" value="28" min="1" max="180" step="1" /></div>
       <button id="runSccsAnalyze" class="btn primary" data-en="Run SCCS analysis">執行 SCCS 分析</button>
     </div>
 
@@ -3821,81 +3822,126 @@ quit;
       <h2 data-en="Within-person incidence rate ratio">個人內的相對速率（IRR）</h2>
       <div class="result-cards" id="sccsAnalyzeCards"></div>
       <div id="sccsAnalyzeChart" class="chart"></div>
-      <p class="caption" data-en="Most events that fall in the short risk window relative to the long baseline drive the IRR up; the conditional Poisson recovers the within-person rate ratio.">
-        事件相對集中落在「短短的危險窗」而非「長長的基線」，把 IRR 推高；條件 Poisson 還原個人內的相對速率。
+      <p class="caption" data-en="The conditional model compares the risk and baseline periods within each person. A finite result does not establish causal validity.">
+        條件模型比較每位個案的危險窗與基線期；可得到有限估計值並不代表因果假設成立。
       </p>
     </div>
   
     <hr class="merge-sep" />
     <h2 class="merge-sas" data-en="Code (SAS · R · Stata): Self-controlled case series">程式（SAS · R · Stata）：自身對照病例系列</h2>
-    <p class="code-src" data-en="Source — the code is the standard call from the official documentation: R uses standardsccs() from the SCCS package with the argument set (indiv/astart/aend/aevent/adrug/aedrug) shown in the SCCS package manual and vignette; SAS is the standard Poisson-with-log-person-time-offset PROC GENMOD call (SAS/STAT GENMOD manual); Stata is xtpoisson, fe exposure() irr (Stata Longitudinal-Data Reference Manual: xtpoisson).">出處 — 程式碼即官方文件的標準呼叫：R 使用 SCCS 套件的 standardsccs()，參數（indiv/astart/aend/aevent/adrug/aedrug）同 SCCS 套件手冊與 vignette；SAS 為 PROC GENMOD 以 log(人時) 為 offset 的 Poisson 標準寫法（SAS/STAT GENMOD 手冊）；Stata 為 xtpoisson, fe exposure() irr（Stata Longitudinal-Data Reference Manual: xtpoisson）。</p>
-    <p class="src-links"><span data-en="Docs &amp; packages:">文件與套件：</span> <a href="https://cran.r-project.org/package=SCCS" target="_blank" rel="noopener">R SCCS</a></p>
-    <div class="sas-note" data-en="Complete, runnable on the downloadable <code>sccs_sample.csv</code> (one row per case; columns: pid, obs_start, obs_end, vacc_day, event_day, age_grp). Each program expands each case into a long form of intervals internally; all three use the same risk window = days 1 to 28 after vaccination.">這是可直接在可下載的 <code>sccs_sample.csv</code> 上完整執行的程式（每位病例一列；欄位：pid、obs_start、obs_end、vacc_day、event_day、age_grp）。三種語言都會在內部把每位病例展開成區間的 long form，且都用同一個危險窗＝接種後第 1 到 28 天。</div>
-    <div data-lang="sas" class="card"><h3 data-en="SAS — conditional Poisson (PROC GENMOD)">SAS — 條件式 Poisson（PROC GENMOD）</h3>
-      <pre class="sas"><code><span class="cm">/* read data */</span>
+    <p class="code-src" data-en="For this exposure-only, single-event SCCS, profiling individual Poisson intercepts yields the same likelihood for the risk coefficient as conditioning on each individual’s event count (Xu et al.). SAS and R include person fixed effects; Stata uses conditional fixed-effects Poisson.">本例為單次事件、只納入暴露時段的 SCCS。個人 Poisson 截距經 profile 後，危險窗係數的概似與條件於各人的事件總數相同（Xu 等）。SAS 與 R 納入個人固定效果；Stata 採條件式固定效果 Poisson。</p>
+    <p class="src-links"><span data-en="References &amp; documentation:">文獻與文件：</span> <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3976179/" target="_blank" rel="noopener">Xu et al.</a> · <a href="https://sccs-studies.info/sas.html" target="_blank" rel="noopener">SCCS SAS</a> · <a href="https://www.stat.ethz.ch/R-manual/R-devel/library/stats/html/glm.html" target="_blank" rel="noopener">R glm</a> · <a href="https://go.documentation.sas.com/api/collections/pgmsascdc/9.4_3.4/docsets/statug/content/genmod.pdf?locale=en" target="_blank" rel="noopener">SAS GENMOD</a> · <a href="https://www.stata.com/manuals14/xtxtpoisson.pdf" target="_blank" rel="noopener">Stata xtpoisson</a></p>
+    <div class="sas-note" data-en="Examples are for the downloadable synthetic sccs_sample.csv (one valid row and event per person, unique numeric pid, integer days). Observation includes start and excludes end; the 28-day risk window is days 1–28 after vaccination, clipped to observation. Cases without both periods contribute no contrast; no fit if all informative events fall in one period. The model has no age/season adjustment. Check convergence before interpreting output. The Python reference for this sample is IRR 2.897 (Wald 95% CI 2.321–3.616; 97 risk and 403 baseline events). These scripts are illustrative; SAS, R and Stata runtimes were not tested here.">範例適用於可下載的合成 sccs_sample.csv（每人一筆有效資料與一次事件、唯一數值 pid、整數日）。觀察期含起日、不含訖日；危險窗為接種後第 1–28 天，限於觀察期內。只有兩期皆有人時者提供比較資訊；若具資訊個案的事件全在同一期則不配適。本模型不調整年齡或季節。解讀前確認收斂。此範例的 Python 參考值為 IRR 2.897（Wald 95% CI 2.321–3.616；危險窗 97 件、基線 403 件）。此為教學程式；未於此處實際執行 SAS、R 或 Stata。</div>
+    <div data-lang="sas" class="card"><h3 data-en="SAS — Poisson with person fixed effects">SAS — 個人固定效果 Poisson</h3>
+      <pre class="sas"><code>/* Validated synthetic sample: one event per person, integer days */
 proc import datafile="sccs_sample.csv" out=d dbms=csv replace;
     getnames=yes;
 run;
 
-<span class="cm">/* expand each case into a 28-day post-dose risk window vs baseline */</span>
+/* Half-open observation [obs_start,obs_end); days 1–28 after dose */
 data lng;
     set d;
-    <span class="cm">/* pre-dose baseline (the dose day counts as baseline) */</span>
-    risk=0; ystart=obs_start;   yend=vacc_day;
-    intlen=yend-ystart+1; ev=(ystart&lt;=event_day and event_day&lt;=yend);
-    loglen=log(intlen); if intlen&gt;0 then output;
-    <span class="cm">/* risk window = days 1..28 after vaccination */</span>
-    risk=1; ystart=vacc_day+1;  yend=min(obs_end,vacc_day+28);
-    intlen=yend-ystart+1; ev=(ystart&lt;=event_day and event_day&lt;=yend);
-    loglen=log(intlen); if intlen&gt;0 then output;
-    <span class="cm">/* post-window baseline */</span>
-    risk=0; ystart=vacc_day+29; yend=obs_end;
-    intlen=yend-ystart+1; ev=(ystart&lt;=event_day and event_day&lt;=yend);
-    loglen=log(intlen); if intlen&gt;0 then output;
+    c1=min(obs_end,max(obs_start,vacc_day+1));
+    c2=min(obs_end,max(obs_start,vacc_day+29));
+    /* Only cases with both risk and baseline person-time inform the fit */
+    if c2&lt;=c1 or c2-c1&gt;=obs_end-obs_start then delete;
+    do seg=1 to 3;
+        risk=(seg=2);
+        if seg=1 then do; lo=obs_start; hi=c1; end;
+        else if seg=2 then do; lo=c1; hi=c2; end;
+        else do; lo=c2; hi=obs_end; end;
+        intlen=hi-lo;
+        if intlen&gt;0 then do;
+            ev=(lo&lt;=event_day and event_day&lt;hi);
+            loglen=log(intlen);
+            output;
+        end;
+    end;
 run;
 
-<span class="cm">/* conditional Poisson (subject fixed effects) */</span>
-proc genmod data=lng;
-    class pid;
-    model ev = risk / dist=poisson link=log offset=loglen;
-run;</code></pre>
-      <p data-en="The risk coefficient is the log incidence rate ratio within subjects.">risk 係數為受試者內的對數相對速率（IRR）。</p></div>
-    <div data-lang="r" class="card"><h3 data-en="R — SCCS::standardsccs">R — SCCS::standardsccs</h3>
-      <pre class="sas"><code><span class="cm"># read data and fit the SCCS model</span>
-library(SCCS)
+proc sql noprint;
+    select count(*) into :nr trimmed from lng where risk=1 and ev=1;
+    select count(*) into :nb trimmed from lng where risk=0 and ev=1;
+quit;
+%macro fit;
+    %if &amp;nr=0 or &amp;nb=0 %then %do;
+        %put ERROR: No informative contrast or no finite MLE.;
+        %return;
+    %end;
+    /* Person effects reproduce the conditional likelihood */
+    proc genmod data=lng;
+        class pid;
+        model ev=pid risk / dist=poisson link=log offset=loglen;
+        estimate 'Risk IRR' risk 1 / exp;
+    run;
+    /* Check the displayed ConvergenceStatus before using the IRR. */
+%mend;
+%fit;</code></pre>
+      <p data-en="IRR is for the 28-day risk window versus the remaining observed time.">IRR 比較 28 天危險窗與其餘可觀察時間。</p></div>
+    <div data-lang="r" class="card"><h3 data-en="R — glm with person fixed effects">R — 個人固定效果 glm</h3>
+      <pre class="sas"><code># Validated synthetic sample: one event per person, integer days
 d &lt;- read.csv("sccs_sample.csv")
-fit &lt;- standardsccs(event ~ vacc_day,
-          indiv = pid, astart = obs_start, aend = obs_end,
-          aevent = event_day, adrug = vacc_day + 1,
-          aedrug = vacc_day + 28, data = d)
-print(fit)
-<span class="cm"># exp(coef) is the IRR in the 28-day post-dose risk window</span></code></pre>
-      <p data-en="standardsccs fits the conditional Poisson SCCS and prints the IRR.">standardsccs 配適條件式 Poisson SCCS 並印出相對速率（IRR）。</p></div>
-    <div data-lang="stata" class="card"><h3 data-en="Stata — xtpoisson, fe">Stata — xtpoisson, fe</h3>
-      <pre class="sas"><code><span class="cm">* build 3 intervals/case: risk window = days 1..28 after dose</span>
-import delimited "sccs_sample.csv", clear case(preserve)
-expand 3
-bysort pid: gen seg = _n
-gen risk = (seg==2)
-gen lo = cond(seg==1, obs_start, cond(seg==2, vacc_day+1, vacc_day+29))
-gen hi = cond(seg==1, vacc_day,  cond(seg==2, min(obs_end,vacc_day+28), obs_end))
-gen intlen = hi - lo + 1
-gen ev = (event_day&gt;=lo) &amp; (event_day&lt;=hi)
-drop if intlen&lt;=0
+c1 &lt;- pmin(d$obs_end, pmax(d$obs_start, d$vacc_day + 1))
+c2 &lt;- pmin(d$obs_end, pmax(d$obs_start, d$vacc_day + 29))
+keep &lt;- c2 &gt; c1 &amp; c2-c1 &lt; d$obs_end-d$obs_start
+d &lt;- d[keep, ]; c1 &lt;- c1[keep]; c2 &lt;- c2[keep]
 
-<span class="cm">* fixed-effect (conditional) Poisson by subject</span>
+part &lt;- function(lo, hi, r) {
+    data.frame(pid=d$pid, risk=rep(r,nrow(d)), intlen=hi-lo,
+               ev=as.integer(lo &lt;= d$event_day &amp; d$event_day &lt; hi))
+}
+lng &lt;- rbind(part(d$obs_start,c1,0), part(c1,c2,1),
+             part(c2,d$obs_end,0))
+lng &lt;- lng[lng$intlen &gt; 0, ]
+if (!all(c(0,1) %in% lng$risk[lng$ev == 1]))
+    stop("No informative contrast or no finite MLE")
+fit &lt;- glm(ev ~ factor(pid) + risk, data=lng,
+           family=poisson(), offset=log(intlen))
+if (!fit$converged) stop("Poisson fit did not converge")
+b &lt;- coef(fit)["risk"]
+se &lt;- sqrt(vcov(fit)["risk","risk"])
+exp(c(IRR=unname(b), lower=unname(b-1.96*se), upper=unname(b+1.96*se)))</code></pre>
+      <p data-en="IRR is for the 28-day risk window versus the remaining observed time.">IRR 比較 28 天危險窗與其餘可觀察時間。</p></div>
+    <div data-lang="stata" class="card"><h3 data-en="Stata — xtpoisson, fe">Stata — xtpoisson, fe</h3>
+      <pre class="sas"><code>* Validated synthetic sample: one event per person, integer days
+import delimited "sccs_sample.csv", clear case(preserve)
+gen c1=min(obs_end,max(obs_start,vacc_day+1))
+gen c2=min(obs_end,max(obs_start,vacc_day+29))
+keep if c2&gt;c1 &amp; c2-c1&lt;obs_end-obs_start
+expand 3
+bysort pid: gen seg=_n
+gen risk=(seg==2)
+gen lo=cond(seg==1,obs_start,cond(seg==2,c1,c2))
+gen hi=cond(seg==1,c1,cond(seg==2,c2,obs_end))
+gen intlen=hi-lo
+keep if intlen&gt;0
+gen ev=(lo&lt;=event_day &amp; event_day&lt;hi)
+count if risk==1 &amp; ev==1
+if r(N)==0 {
+    display as error "No informative contrast or no finite MLE"
+    exit 498
+}
+count if risk==0 &amp; ev==1
+if r(N)==0 {
+    display as error "No informative contrast or no finite MLE"
+    exit 498
+}
 xtset pid
-xtpoisson ev risk, fe exposure(intlen) irr</code></pre>
-      <p data-en="The fixed-effect Poisson conditions on each subject, yielding the IRR.">固定效果 Poisson 以各受試者為條件，得到相對速率（IRR）。</p></div>
+xtpoisson ev risk, fe exposure(intlen) irr
+if e(converged)!=1 {
+    display as error "Poisson fit did not converge"
+    exit 498
+}</code></pre>
+      <p data-en="IRR is for the 28-day risk window versus the remaining observed time.">IRR 比較 28 天危險窗與其餘可觀察時間。</p></div>
   </section>
 
   <!-- ===================== SCCS ④ 假設檢驗 ===================== -->
   <section id="sccsassume" class="panel">
     <h1 data-en="Can we trust this SCCS? Five checks">這個 SCCS 可不可信？五道體檢</h1>
-    <p class="lead" data-en="The core assumptions are mostly about study <b>design</b> (blue cards): the event must not change future exposure, must not curtail observation (rare/recurrent events), the risk window must be right, and time-varying factors handled by splitting. The testable one is having enough events in the risk window. Green = fine, amber = watch out, red = problem, blue = needs domain judgement.">
-      核心假設大多關於研究<b>設計</b>（藍卡）：事件不可改變日後暴露、不可中斷觀察（事件要罕見／可復發）、危險窗要選對、
-      時變因子要靠切分處理。可檢的是危險窗裡的事件夠不夠。綠燈沒問題、黃燈要留意、紅燈有狀況、藍燈需領域判斷。
+    <p class="lead" data-en="Design checks ask whether the event affects later exposure or observation, whether recurrences are independent (or non-recurrent events sufficiently rare), whether the risk window is appropriate, and whether time-varying factors are handled. The numerical check asks whether a finite within-case estimate is identifiable, not whether the design is valid.">
+      設計體檢包括事件是否影響後續暴露或觀察、復發是否獨立（或非復發事件是否足夠罕見）、危險窗是否適當及時變因子是否處理。數值體檢評估個案內估計是否可識別且有限，不代表研究設計有效。
     </p>
+    <p class="src-links"><a href="https://www.bmj.com/content/354/bmj.i4515" target="_blank" rel="noopener">Petersen, Douglas &amp; Whitaker (2016)</a></p>
     <div class="card scene">
       <h3 data-en="Interactive: break one assumption at a time, and watch the IRR move">互動：一次打破一個假設，看 IRR 怎麼被帶偏</h3>
       <p class="lead" data-en="Three ways an SCCS goes wrong, each with the term you'll meet in papers — the labels are shorthand, so what matters is the <b>mechanism</b> written on each card. Pick a violation, drag the slider to make it worse, and compare three numbers: the <b>truth</b> (built in at IRR = 2.0), the <b>naive SCCS</b> under the violation, and the estimate <b>after the standard fix</b>.">
@@ -3962,19 +4008,17 @@ xtpoisson ev risk, fe exposure(intlen) irr</code></pre>
 
   <!-- ===================== SCCS ⑤ 用 AI 強化 ===================== -->
   <section id="sccsml" class="panel">
-    <h1 data-en="Boost with AI: self-matched learning for heterogeneous risk">用 AI 強化：自身對照 × 機器學習，找出高風險次群</h1>
+    <h1 data-en="ML illustration: heterogeneous event location in synthetic cases">機器學習示範：合成病例事件位置的異質性</h1>
     <details class="term causalml">
       <summary data-en="Causal ML in one box: from the average effect (ATE) to individualised effects (CATE)">因果機器學習一次看懂：從平均效果（ATE）到個體化效果（CATE）</summary>
       <div class="tdef">
-        <p data-en="<b>Beyond the ATE.</b> Classical methods target one <b>average treatment effect</b>. Causal ML aims further — at <b>individualised / conditional effects (CATE)</b>: who benefits, and by how much. <b>Meta-learners</b> (S-/T-/X-/DR-learner) are model-agnostic recipes that plug flexible ML into the <b>nuisance</b> pieces (outcome &amp; propensity models) while the <b>causal identification still rests on the same assumptions</b> as here — no unmeasured confounding, overlap/positivity, consistency. <b>Caution on real-world data</b> (EHRs, registries): flexible ML reduces bias from model mis-specification but <b>cannot fix unmeasured confounding</b>, and a good predictor is <b>not</b> a causal effect. The ⑤ demo on this page is one concrete instance of this idea — flexible ML for a nuisance model, identification still from the design. <i>Sources: Feuerriegel et al., Nature Medicine 2024; Kaddour et al., arXiv:2206.15475; Li &amp; Chu (eds.), Springer 2023.</i>">
-          <b>超越單一平均效果。</b>傳統方法估的是一個<b>平均處置效果（ATE）</b>。因果機器學習更進一步，瞄準<b>個體化／條件效果（CATE）</b>：誰受益、受益多少。<b>Meta-learners</b>（S-／T-／X-／DR-learner）是與模型無關（model-agnostic）的套法，把彈性 ML 放進<b>輔助</b>模型（結果與傾向模型），而<b>因果識別仍靠和本頁相同的假設</b>，無未測混淆、重疊／正性、一致性。<b>對真實世界資料（EHR、登錄）要小心</b>：彈性 ML 能減少模型設定錯誤的偏誤，但<b>救不了未測混淆</b>，而且「預測得準」<b>不等於</b>「因果效果」。本頁 ⑤ 的示範正是這個想法的一個具體案例，用彈性 ML 處理輔助模型，識別仍來自設計。<i>出處：Feuerriegel 等, Nature Medicine 2024；Kaddour 等, arXiv:2206.15475；Li &amp; Chu 主編, Springer 2023。</i>
+        <p data-en="<b>Beyond the ATE.</b> Classical methods target one <b>average treatment effect</b>. Causal ML aims further — at <b>individualised / conditional effects (CATE)</b>: who benefits, and by how much. <b>Meta-learners</b> (S-/T-/X-/DR-learner) are model-agnostic recipes that plug flexible ML into the <b>nuisance</b> pieces (outcome &amp; propensity models) while the <b>causal identification still rests on the same assumptions</b> as here — no unmeasured confounding, overlap/positivity, consistency. <b>Caution on real-world data</b> (EHRs, registries): flexible ML reduces bias from model mis-specification but <b>cannot fix unmeasured confounding</b>, and a good predictor is <b>not</b> a causal effect. The demonstration below is only classification of simulated event location; it does not estimate CATE or a treatment rule. <i>Sources: Feuerriegel et al., Nature Medicine 2024; Kaddour et al., arXiv:2206.15475; Li &amp; Chu (eds.), Springer 2023.</i>">
+          <b>超越單一平均效果。</b>傳統方法估的是一個<b>平均處置效果（ATE）</b>。因果機器學習更進一步，瞄準<b>個體化／條件效果（CATE）</b>：誰受益、受益多少。<b>Meta-learners</b>（S-／T-／X-／DR-learner）是與模型無關（model-agnostic）的套法，把彈性 ML 放進<b>輔助</b>模型（結果與傾向模型），而<b>因果識別仍靠和本頁相同的假設</b>，無未測混淆、重疊／正性、一致性。<b>對真實世界資料（EHR、登錄）要小心</b>：彈性 ML 能減少模型設定錯誤的偏誤，但<b>救不了未測混淆</b>，而且「預測得準」<b>不等於</b>「因果效果」。下方只示範合成事件位置的分類，不估計 CATE 或治療決策規則。<i>出處：Feuerriegel 等, Nature Medicine 2024；Kaddour 等, arXiv:2206.15475；Li &amp; Chu 主編, Springer 2023。</i>
         </p>
       </div>
     </details>
-    <p class="lead" data-en="Standard SCCS returns a single pooled IRR; but if the risk-window effect is <b>heterogeneous</b> (large only in some subgroup), the average hides it. Feeding each case's self-matched label (did the event fall in the risk window?) to a <b>random forest</b> (the spirit of Xu et al. 2022's self-matched learning) recovers <b>who</b> is high-risk — the start of a personalized decision rule.">
-      標準 SCCS 只回一個平均 IRR；但若危險窗的風險其實<b>因人而異</b>
-      （只在某次群很高），平均值就把它藏起來。把每個人的自身對照標籤（事件有沒有落在危險窗）交給<b>隨機森林</b>
-      （Xu 等 2022 的 self-matched learning 精神），就能找出<b>誰</b>是高風險，個人化決策規則的起點。
+    <p class="lead" data-en="This fictional 6,000-case example simulates one event per case, with identical 56-day risk and 309-day baseline periods and a known heterogeneous risk-window IRR. A random forest classifies whether the event falls in the risk period. Its threshold is the 80th percentile of training scores; the overall and subgroup IRRs and AUC are calculated on held-out cases only. The aggregate IRR is appropriate here because person-time is identical across cases. This is one illustrative run, not an estimate of absolute risk, individual treatment benefit or a validated decision rule.">
+      本虛構的 6,000 人病例示範每人一次事件、56 天危險窗及 309 天基線，並設定異質的危險窗 IRR。隨機森林分類事件是否落於危險窗，門檻使用訓練分數第 80 百分位；整體、各組 IRR 及 AUC 僅使用留出樣本。因每人人時相同，這裡才適用聚合 IRR。此為單次教學示範，不估計絕對風險、個人治療獲益或經驗證的決策規則。
     </p>
     <button id="runSccsSelf" class="btn primary" data-en="Run the real ML (first run loads the ML package, ~5–10s)">跑真正的 ML（首次需載入 ML 套件，約 5–10 秒）</button>
     <div id="sccsSelfOut" class="hidden">
@@ -3986,11 +4030,11 @@ xtpoisson ev risk, fe exposure(intlen) irr</code></pre>
     <h2 data-en="Notes from the literature">文獻中的注意事項</h2>
     <div class="cards">
       <div class="card"><h3 data-en="① The core SCCS is not an ML method">① 核心 SCCS 不是 ML 方法</h3>
-        <p data-en="The standard SCCS is a conditional-Poisson model — no machine learning. The ML angle is recent and specific: self-matched learning for heterogeneous effects / decision rules (Xu et al. 2022), and high-dimensional regularized SCCS for vaccine-safety signal detection.">標準 SCCS 是條件 Poisson 模型，沒有機器學習。ML 角度是近期且特定的：針對效應異質性／決策規則的 self-matched learning（Xu 等 2022），以及疫苗安全訊號偵測的高維正則化 SCCS。</p></div>
+        <p data-en="The standard SCCS is a conditional-Poisson model. Xu et al. (2022) studied treatment decision rules by matching different treatment periods within individuals; this simple random-forest demonstration is not their method.">標準 SCCS 是條件 Poisson 模型。Xu 等（2022）以個人內不同治療時段配對研究治療決策規則；本隨機森林示範不是其方法的實作。</p><a href="https://doi.org/10.1002/sim.9426" target="_blank" rel="noopener">Xu et al. (2022)</a></div>
       <div class="card"><h3 data-en="② Heterogeneity ≠ a free subgroup hunt">② 異質性 ≠ 隨意挖次群</h3>
         <p data-en="ML-found subgroups must be pre-specified or validated (held-out / cross-fit), or you'll find noise. Report it as a discovery and confirm the subgroup IRR on fresh data before acting on it.">ML 找到的次群要事先指定，或用保留樣本／交叉擬合驗證，否則會挖到雜訊。報告這是探索，並在新資料上確認次群 IRR 再據以行動。</p></div>
       <div class="card"><h3 data-en="③ The SCCS assumptions still bind">③ SCCS 的假設仍然要顧</h3>
-        <p data-en="Self-matched ML still inherits the SCCS assumptions (event doesn't change future exposure, transient exposure, time-varying factors split out). ML refines the question 'for whom?'; it doesn't relax the design assumptions.">自身對照的 ML 仍承襲 SCCS 的假設（事件不改變日後暴露、暴露短暫、時變因子切分）。ML 精修「對誰有效」，但不會放鬆設計假設。</p></div>
+        <p data-en="For actual SCCS research, evaluate event-dependent exposure and observation, independent recurrence or rare non-recurrent events, and time-varying factors. A classifier does not resolve these assumptions.">實際 SCCS 研究仍須評估事件相依暴露與觀察、獨立復發或罕見非復發事件，以及時變因子；分類器不能解決這些假設。</p></div>
     </div>
   </section>
 
@@ -9313,6 +9357,6 @@ teffects aipw (Y x1 x2 x3 x4 x5) (A x1 x2 x3 x4 x5)</code></pre>
 </aside>
 
 <script defer src="i18n.js?v=128"></script>
-<script defer src="app.js?v=128"></script>
+<script defer src="app.js?v=129"></script>
 </body>
 </html>

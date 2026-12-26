@@ -15,7 +15,7 @@ from fastapi import Body, FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, StrictInt, StrictStr
 
 import assumptions
 import iv_core
@@ -1016,8 +1016,10 @@ def cc_forest(seed: int = 23, lang: str = "zh"):
 # SCCS (self-controlled case series)
 # ---------------------------------------------------------------------------
 class SccsRequest(BaseModel):
-    source: str = "example_sccs"
-    risk_days: int | None = None
+    source: StrictStr = "example_sccs"
+    risk_days: StrictInt = sccs_gen.RISK_DAYS
+    vacc_day: StrictStr = "vacc_day"
+    event_day: StrictStr = "event_day"
     lang: str = "zh"
 
 
@@ -1042,21 +1044,37 @@ def sccs_example():
         "story": {
             "vacc_day": "vacc_day（接種日；危險窗＝其後 1–%d 天）" % sccs_gen.RISK_DAYS,
             "event_day": "event_day（急性事件發生日；只收有事件的 case）",
-            "obs_start": "obs_start／obs_end（觀察期起訖天）",
+            "obs_start": "obs_start／obs_end（觀察期整數天；起日含、訖日不含）",
         },
     })
 
 
+def _sccs_request(req: SccsRequest):
+    df = _load_sccs(req.source)
+    return sccs_core.prepare_request(
+        df, req.risk_days, req.vacc_day, req.event_day,
+        built_in=req.source in ("example_sccs", "example"),
+    )
+
+
 @app.post("/api/sccs_analyze")
 def sccs_analyze(req: SccsRequest):
-    df = _load_sccs(req.source)
-    return _clean(sccs_core.full_sccs(df, risk_days=req.risk_days, lang=req.lang))
+    try:
+        df, rd, truth, kind = _sccs_request(req)
+        out = sccs_core.full_sccs(df, risk_days=rd, true_irr=truth, lang=req.lang)
+        return _clean({**out, "source_kind": kind})
+    except (ValueError, TypeError, KeyError) as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 @app.post("/api/sccs_assumptions")
 def sccs_assumptions_check(req: SccsRequest):
-    df = _load_sccs(req.source)
-    return _clean(sccs_assumptions.run_dashboard(df, lang=req.lang))
+    try:
+        df, rd, _, kind = _sccs_request(req)
+        out = sccs_assumptions.run_dashboard(df, risk_days=rd, lang=req.lang)
+        return _clean({**out, "source_kind": kind})
+    except (ValueError, TypeError, KeyError) as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 @app.get("/api/sccs_interactive")

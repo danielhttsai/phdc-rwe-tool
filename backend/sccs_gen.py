@@ -31,7 +31,7 @@ COLUMNS = ["pid", "obs_start", "obs_end", "vacc_day", "event_day", "age_grp"]
 
 def _risk_person_time(vacc, start, end, risk=RISK_DAYS):
     lo = max(start, vacc + 1)
-    hi = min(end, vacc + risk)
+    hi = min(end, vacc + risk + 1)
     return max(0.0, hi - lo)
 
 
@@ -49,8 +49,8 @@ def generate(seed=SEED, n=N_CASES, true_irr=TRUE_IRR):
     event = np.empty(n)
     for i in range(n):
         if in_risk[i]:
-            lo, hi = vacc[i] + 1, min(end[i], vacc[i] + RISK_DAYS)
-            event[i] = rng.integers(int(lo), int(hi) + 1)
+            lo, hi = max(start[i], vacc[i] + 1), min(end[i], vacc[i] + RISK_DAYS + 1)
+            event[i] = rng.integers(int(lo), int(hi))
         else:
             # uniform over baseline time (outside the risk window)
             while True:

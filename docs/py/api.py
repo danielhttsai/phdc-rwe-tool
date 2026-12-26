@@ -937,20 +937,34 @@ def _sccs_example() -> dict:
         "story": {
             "vacc_day": "vacc_day（接種日；危險窗＝其後 1–%d 天）" % sccs_gen.RISK_DAYS,
             "event_day": "event_day（急性事件發生日；只收有事件的 case）",
-            "obs_start": "obs_start／obs_end（觀察期起訖天）",
+            "obs_start": "obs_start／obs_end（觀察期整數天；起日含、訖日不含）",
         },
     }
 
 
+def _sccs_request(req: dict):
+    """Resolve source, selected columns, and one validated window for both endpoints."""
+    source = req.get("source", "example_sccs")
+    if not isinstance(source, str) or not source:
+        raise ValueError("SCCS source must be a dataset identifier")
+    df = _load_sccs(source)
+    return sccs_core.prepare_request(
+        df, req.get("risk_days", sccs_gen.RISK_DAYS),
+        req.get("vacc_day", "vacc_day"), req.get("event_day", "event_day"),
+        built_in=source in ("example_sccs", "example"),
+    )
+
+
 def _sccs_analyze(req: dict) -> dict:
-    df = _load_sccs(req.get("source", "example_sccs"))
-    rd = req.get("risk_days")
-    return sccs_core.full_sccs(df, risk_days=int(rd) if rd else None, lang=req.get("lang", "zh"))
+    df, rd, truth, kind = _sccs_request(req)
+    out = sccs_core.full_sccs(df, risk_days=rd, true_irr=truth, lang=req.get("lang", "zh"))
+    return {**out, "source_kind": kind}
 
 
 def _sccs_assumptions(req: dict) -> dict:
-    df = _load_sccs(req.get("source", "example_sccs"))
-    return sccs_assumptions.run_dashboard(df, lang=req.get("lang", "zh"))
+    df, rd, _, kind = _sccs_request(req)
+    out = sccs_assumptions.run_dashboard(df, lang=req.get("lang", "zh"), risk_days=rd)
+    return {**out, "source_kind": kind}
 
 
 def _sccs_interactive(q: dict) -> dict:

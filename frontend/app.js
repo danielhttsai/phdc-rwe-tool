@@ -7440,7 +7440,7 @@ function drawCcForest(s) {
 // ======================================================================
 // SCCS (self-controlled case series, 自身對照病例系列) — tabs ①–⑤
 // ======================================================================
-const sccsState = { source: null, columns: [], req: null };
+const sccsState = { source: null, columns: [], req: null, analysisMeta: null, revision: 0, dashRequest: 0, touched: false, loading: false };
 let sccsLearnReady = false, sccsPlayReady = false, sccsAnalyzeReady = false,
     sccsAssumeReady = false, sccsMlReady = false, sccsSelfCache = null;
 
@@ -7531,72 +7531,157 @@ function drawSccsPlay(d) {
 
 // ③ analyze
 function initSccsAnalyze() { if (sccsAnalyzeReady) return; sccsAnalyzeReady = true; document.getElementById("useSccsExample").click(); }
-function sccsFillSelects(cols) {
-  const opts = cols.map((c) => `<option value="${c}">${c}</option>`).join("");
-  ["sccsSelVacc", "sccsSelEvent"].forEach((id) => document.getElementById(id).innerHTML = opts);
+function sccsClearResults() {
+  sccsState.revision += 1;
+  sccsState.req = null;
+  sccsState.analysisMeta = null;
+  state.sccsDash = null;
+  document.getElementById("sccsAnalyzeOut").classList.add("hidden");
+  document.getElementById("sccsAnalyzeCards").innerHTML = "";
+  document.getElementById("sccsOverall").classList.add("hidden");
+  document.getElementById("sccsAssumeCards").innerHTML = "";
+  const hint = document.getElementById("sccsAssumeHint");
+  if (hint) {
+    hint.classList.remove("hidden");
+    hint.textContent = tr("請先執行目前資料與危險窗的 SCCS 分析。", "Run SCCS analysis for the current data and risk window first.");
+  }
+  return sccsState.revision;
+}
+function sccsFillSelects(cols, builtIn) {
+  const choices = cols.filter(c => !["obs_start", "obs_end", "pid"].includes(c));
+  for (const [id, preferred] of [["sccsSelVacc", "vacc_day"], ["sccsSelEvent", "event_day"]]) {
+    const el = document.getElementById(id);
+    el.replaceChildren();
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = tr("請選擇欄位", "Select column");
+    el.appendChild(placeholder);
+    for (const c of choices) {
+      const opt = document.createElement("option");
+      opt.value = c; opt.textContent = c;
+      el.appendChild(opt);
+    }
+    el.value = choices.includes(preferred) ? preferred : "";
+    el.disabled = builtIn;
+  }
   document.getElementById("sccsColMap").classList.remove("hidden");
 }
-function sccsApplyDefaults(d) {
-  if (!d) return;
-  const set = (id, v) => { const el = document.getElementById(id); if (v != null && el) el.value = v; };
-  set("sccsSelVacc", d.vacc_day); set("sccsSelEvent", d.event_day);
-  if (d.risk_days) document.getElementById("sccsRiskDays").value = d.risk_days;
+function sccsBeginLoad() {
+  sccsState.touched = true;
+  sccsState.loading = true;
+  sccsState.source = null;
+  sccsState.columns = [];
+  document.getElementById("sccsColMap").classList.add("hidden");
+  return sccsClearResults();
 }
 document.getElementById("useSccsExample").addEventListener("click", async () => {
+  const rev = sccsBeginLoad();
   const st = document.getElementById("sccsDataStatus");
   try {
     const d = await getJSON(`${API}/api/sccs_example`);
+    if (rev !== sccsState.revision) return;
     sccsState.source = "example_sccs"; sccsState.columns = d.columns;
+    sccsState.loading = false;
     st.textContent = tr(`已載入內建病例範例（${d.n} 位病例，合成虛構）`, `Loaded built-in cases (${d.n} cases, synthetic)`);
-    sccsFillSelects(d.columns); sccsApplyDefaults(d.defaults);
+    sccsFillSelects(d.columns, true);
+    document.getElementById("sccsRiskDays").value = d.defaults.risk_days;
     runSccsAnalyze();
-  } catch (e) { st.textContent = tr("載入失敗：", "Load failed: ") + e.message; }
+  } catch (e) {
+    if (rev !== sccsState.revision) return;
+    sccsState.loading = false;
+    st.textContent = tr("載入失敗：", "Load failed: ") + e.message;
+  }
 });
 document.getElementById("sccsFileInput").addEventListener("change", async (ev) => {
   const file = ev.target.files[0]; if (!file) return;
+  const rev = sccsBeginLoad();
   const fd = new FormData(); fd.append("file", file);
   const st = document.getElementById("sccsDataStatus"); st.textContent = tr("上傳中…", "Uploading…");
   try {
     const r = await fetch(`${API}/api/upload`, { method: "POST", body: fd });
     if (!r.ok) throw new Error((await r.json()).detail);
     const d = await r.json();
+    if (rev !== sccsState.revision) return;
+    if (!d.columns.includes("obs_start") || !d.columns.includes("obs_end")) {
+      throw new Error(tr("CSV 需要 obs_start、obs_end 欄位。", "CSV requires obs_start and obs_end."));
+    }
     sccsState.source = d.token; sccsState.columns = d.columns;
+    sccsState.loading = false;
     st.textContent = tr(`已上傳「${file.name}」（${d.n} 列）`, `Uploaded "${file.name}" (${d.n} rows)`);
-    sccsFillSelects(d.columns);
-  } catch (e) { st.textContent = tr("上傳失敗：", "Upload failed: ") + e.message; }
+    sccsFillSelects(d.columns, false);
+  } catch (e) {
+    if (rev !== sccsState.revision) return;
+    sccsState.loading = false;
+    st.textContent = tr("上傳失敗：", "Upload failed: ") + e.message;
+  }
 });
+function sccsExpectedKind(req) {
+  return ["example_sccs", "example"].includes(req.source) ? "built_in" : "upload";
+}
 function sccsCurrentMapping() {
-  const rd = parseInt(document.getElementById("sccsRiskDays").value, 10);
-  return { source: sccsState.source, risk_days: rd || 28, lang: lang() };
+  const raw = document.getElementById("sccsRiskDays").value.trim();
+  const rd = Number(raw);
+  if (!raw || !Number.isInteger(rd) || rd < 1 || rd > 180) {
+    throw new Error(tr("危險窗須為 1–180 的整數。", "Risk window must be an integer from 1 to 180."));
+  }
+  const vacc = document.getElementById("sccsSelVacc").value;
+  const event = document.getElementById("sccsSelEvent").value;
+  if (!vacc || !event || vacc === event) {
+    throw new Error(tr("請選擇不同的接種日與事件日欄位。", "Select distinct vaccination and event day columns."));
+  }
+  return { source: sccsState.source, risk_days: rd, vacc_day: vacc, event_day: event, lang: lang() };
+}
+for (const id of ["sccsRiskDays", "sccsSelVacc", "sccsSelEvent"]) {
+  document.getElementById(id).addEventListener(id === "sccsRiskDays" ? "input" : "change", () => {
+    if (!sccsState.loading) sccsClearResults();
+  });
 }
 const runSccsBtn = document.getElementById("runSccsAnalyze");
 if (runSccsBtn) runSccsBtn.addEventListener("click", runSccsAnalyze);
 async function runSccsAnalyze() {
-  const req = sccsCurrentMapping();
-  if (!req.source) return;
-  sccsState.req = req;
+  if (!sccsState.source || sccsState.loading) return;
+  const rev = sccsClearResults();
   try {
+    const req = sccsCurrentMapping();
     const a = await postJSON(`${API}/api/sccs_analyze`, req);
+    if (rev !== sccsState.revision) return;
+    if (a.risk_days !== req.risk_days || a.source_kind !== sccsExpectedKind(req)) {
+      throw new Error(tr("分析資料來源或危險窗不一致。", "Analysis source or risk window mismatch."));
+    }
+    sccsState.req = req;
+    sccsState.analysisMeta = { n_cases: a.n_cases, n_risk: a.n_risk, n_base: a.n_base, fit_status: a.fit_status };
     renderSccsAnalyze(a);
     runSccsAssumptions(req);
-  } catch (e) { alert(tr("分析失敗：", "Analysis failed: ") + e.message); }
+  } catch (e) {
+    if (rev !== sccsState.revision) return;
+    alert(tr("分析失敗：", "Analysis failed: ") + e.message);
+  }
 }
 function renderSccsAnalyze(a) {
   document.getElementById("sccsAnalyzeOut").classList.remove("hidden");
+  const validFit = a.fit_status === "ok" && Number.isFinite(a.irr) && a.irr > 0 &&
+    Array.isArray(a.ci) && a.ci.length === 2 && a.ci.every(v => Number.isFinite(v) && v > 0);
+  if (!validFit) {
+    document.getElementById("sccsAnalyzeCards").innerHTML = `<div class="rc highlight"><h3>${tr("SCCS IRR", "SCCS IRR")}</h3><div class="big">${tr("無可呈現的估計值", "No reportable estimate")}</div><p>${a.interpretation || ""}</p><p>${tr(`危險窗/基線事件：${a.n_risk}/${a.n_base}`, `Risk/baseline events: ${a.n_risk}/${a.n_base}`)}</p></div>`;
+    drawSccsAnalyze(a, false);
+    return;
+  }
   const cards = [
-    [tr("SCCS IRR（個人內，因果）", "SCCS IRR (within-person, causal)"), a.irr, a.interpretation, true],
+    [tr("SCCS IRR（個人內）", "SCCS IRR (within-person)"), a.irr, a.interpretation, true],
     [tr("95% 信賴區間", "95% confidence interval"), null,
       tr(`${fmt(a.ci[0], 2)} ～ ${fmt(a.ci[1], 2)}（${a.n_risk} 個事件落在危險窗、${a.n_base} 個落在基線）`,
          `${fmt(a.ci[0], 2)} – ${fmt(a.ci[1], 2)} (${a.n_risk} events in the risk window, ${a.n_base} in baseline)`), false, fmt(a.irr, 2) + "×"],
-    [tr("真值（危險窗 IRR）", "Truth (risk-window IRR)"), a.true_irr,
-      tr("條件 Poisson 還原它，且自動消掉所有時間不變的混淆。", "Conditional Poisson recovers it, cancelling all time-fixed confounding."), false],
   ];
+  if (a.source_kind === "built_in" && a.risk_days === 28 && Number.isFinite(a.true_irr) && a.true_irr > 0) {
+    cards.push([tr("內建合成資料的生成 IRR", "Built-in synthetic generating IRR"), a.true_irr,
+      tr("僅適用於內建資料原設定的危險窗。", "Applies only to the generating window of the built-in data."), false]);
+  }
   document.getElementById("sccsAnalyzeCards").innerHTML = cards.map(([t, v, desc, hl, override]) =>
     `<div class="rc ${hl ? "highlight" : ""}"><h3>${t}</h3><div class="big">${override || (v == null ? "" : fmt(v, 2))}</div><p>${desc}</p></div>`
   ).join("");
-  drawSccsAnalyze(a);
+  drawSccsAnalyze(a, true);
 }
-function drawSccsAnalyze(a) {
+function drawSccsAnalyze(a, validFit) {
   if (!document.getElementById("sccsAnalyzeChart")) return;
   // events: share landing in the short risk window vs the long baseline
   const labels = [tr("危險窗事件", "risk-window events"), tr("基線事件", "baseline events")];
@@ -7608,8 +7693,7 @@ function drawSccsAnalyze(a) {
     height: 300, margin: { t: 26, r: 18, b: 40, l: 54 },
     yaxis: { title: tr("事件數", "event count") },
     annotations: [{ x: 0.5, y: Math.max(...vals) * 1.05, xref: "x", yref: "y", showarrow: false,
-      text: tr(`危險窗只佔每人觀察期一小塊，卻收了 ${a.n_risk} 個事件 → IRR ≈ ${fmt(a.irr, 2)}`,
-               `the risk window is a small slice yet holds ${a.n_risk} events → IRR ≈ ${fmt(a.irr, 2)}`),
+      text: validFit ? tr(`危險窗事件 ${a.n_risk} → IRR ≈ ${fmt(a.irr, 2)}`, `Risk-window events ${a.n_risk} → IRR ≈ ${fmt(a.irr, 2)}`) : tr("沒有可呈現的 IRR 估計值", "No reportable IRR estimate"),
       font: { size: 10, color: INK } }],
   }), SCENE_CFG);
 }
@@ -7619,7 +7703,7 @@ function initSccsAssume() {
   if (sccsAssumeReady) return;
   sccsAssumeReady = true;
   initSccsVio();
-  runSccsAssumptions(sccsState.req || { source: "example_sccs", lang: lang() });
+  runSccsAssumptions(sccsState.req);
 }
 
 // ---------------------------------------------------------------------
@@ -7938,9 +8022,32 @@ function drawSccsVioSVG(kind, det) {
   box.innerHTML = s;
 }
 async function runSccsAssumptions(req) {
-  const body = req ? { ...req, lang: lang() } : { source: "example_sccs", lang: lang() };
+  if (!req && sccsState.touched) return; // Never silently substitute built-in data after a load.
+  const rev = sccsState.revision;
+  const requestId = ++sccsState.dashRequest;
+  const body = req ? { ...req, lang: lang() } : { source: "example_sccs", risk_days: 28, lang: lang() };
   let out;
-  try { out = await postJSON(`${API}/api/sccs_assumptions`, body); } catch (e) { return; }
+  try {
+    out = await postJSON(`${API}/api/sccs_assumptions`, body);
+    if (out.risk_days !== body.risk_days || out.source_kind !== sccsExpectedKind(body)) {
+      throw new Error("Source or risk window mismatch");
+    }
+    const expected = sccsState.analysisMeta;
+    if (req && expected && Object.keys(expected).some(k => out[k] !== expected[k])) {
+      throw new Error("Analysis and diagnostics mismatch");
+    }
+  } catch (e) {
+    if (rev !== sccsState.revision || requestId !== sccsState.dashRequest) return;
+    const hint = document.getElementById("sccsAssumeHint");
+    document.getElementById("sccsOverall").classList.add("hidden");
+    document.getElementById("sccsAssumeCards").innerHTML = "";
+    if (hint) {
+      hint.classList.remove("hidden");
+      hint.textContent = tr("診斷失敗，請重新執行分析。", "Diagnostics failed; rerun analysis.");
+    }
+    return;
+  }
+  if (rev !== sccsState.revision || requestId !== sccsState.dashRequest) return;
   state.sccsDash = out;
   renderSccsAssumptions(out);
 }
@@ -7955,7 +8062,8 @@ function renderSccsAssumptions(out) {
     info: tr("多數核心假設關乎設計、不可檢驗。", "Most core assumptions are about design and untestable."),
   }[worst];
   ov.classList.remove("hidden"); ov.className = `overall st-${worst}`; ov.style.background = "#fff";
-  ov.innerHTML = `<span class="dot bg-${worst}"></span> ${head}`;
+  const sourceLabel = out.source_kind === "built_in" ? tr("內建合成資料", "Built-in synthetic data") : tr("上傳資料", "Uploaded data");
+  ov.innerHTML = `<span class="dot bg-${worst}"></span> ${head} · ${sourceLabel} · ${tr("危險窗", "Risk window")} 1–${out.risk_days} ${tr("天", "days")}`;
   document.getElementById("sccsAssumeCards").innerHTML = out.checks.map((c) => {
     const metrics = c.metrics.map((m) => `<li>${m.name}<b>${m.value === null ? "–" : m.value}</b><span>${m.note || ""}</span></li>`).join("");
     return `<div class="acard st-${c.status}"><h3><span class="dot bg-${c.status}"></span>${c.title}
@@ -7983,7 +8091,7 @@ function drawSccsSelf(s) {
   if (document.getElementById("sccsSelfChart")) {
     Plotly.react("sccsSelfChart", [{
       x: s.bars.labels, y: s.bars.values, type: "bar", marker: { color: [SLATE, RED, TEAL] },
-      text: s.bars.values.map((v) => v.toFixed(2) + "×"), textposition: "outside",
+      text: s.bars.values.map((v) => Number.isFinite(v) ? v.toFixed(2) + "×" : tr("無法估計", "Not estimable")), textposition: "outside",
     }], sceneLayout({
       height: 300, margin: { t: 26, r: 18, b: 50, l: 50 },
       yaxis: { title: tr("相對速率 IRR", "incidence rate ratio") },
@@ -7991,7 +8099,7 @@ function drawSccsSelf(s) {
   }
   document.getElementById("sccsSelfReading").innerHTML = s.reading;
   const imp = (s.importance || []).map((i) => `${i.name} <b>${i.value}</b>`).join("　·　");
-  document.getElementById("sccsSelfImp").innerHTML = imp ? tr("變數重要度：", "Variable importance: ") + imp : "";
+  document.getElementById("sccsSelfImp").innerHTML = imp ? tr("訓練模型的變數重要度：", "Training-model variable importance: ") + imp : "";
 }
 
 // ======================================================================
