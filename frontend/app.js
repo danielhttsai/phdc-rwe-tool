@@ -3298,7 +3298,7 @@ const DNODES = {
            en: "A single population with many points before and after — extrapolate the pre-intervention trend as the counterfactual and read the level & slope change at the interruption." },
     scenario: { zh: "藥物X 情境：某體系在已知月份把藥物X 納入慢性病處方，逐月追蹤結果。用導入前的趨勢外推當「沒導入會怎樣」，量斷裂處的跳變。",
                 en: "Drug-X scenario: a health system adds drug X to chronic-disease prescribing in a known month and tracks a monthly outcome. Extrapolate the pre-adoption trend as 'what if not adopted' and read the break." },
-    watch: { zh: "最關鍵的是<b>介入的同時沒有別的大事</b>一起發生；另要處理殘差自相關（④ 會檢 HAC）。若其實有對照序列，控制組 ITS／DiD 會更穩。",
+    watch: { zh: "最關鍵的是<b>介入的同時沒有別的大事</b>一起發生；另要處理殘差自相關（④ 會檢 HAC）。若其實有對照序列，對照組 ITS／DiD 會更穩。",
              en: "The key assumption is <b>no coincident event</b> at the interruption; also handle residual autocorrelation (④ checks HAC). If a control series exists, controlled-ITS/DiD is stronger." } } },
   rTiT: { rec: { kind: "toolbox", method: "tit", badge: "TiT ✓",
     title: { zh: "最適合：趨勢中的趨勢 TiT", en: "Best fit: Trend-in-Trend (TiT)" },
@@ -6216,7 +6216,7 @@ function drawItsCtrl(c) {
   const tr1 = { x: s.time, y: s.treated, mode: "lines+markers", type: "scatter",
     name: tr("介入序列", "treated"), line: { color: TEAL, width: 2 }, marker: { size: 4 } };
   const cr = { x: s.time, y: s.control, mode: "lines+markers", type: "scatter",
-    name: tr("控制序列", "control"), line: { color: "#9aa6b2", width: 2 }, marker: { size: 4 } };
+    name: tr("對照序列", "control"), line: { color: "#9aa6b2", width: 2 }, marker: { size: 4 } };
   Plotly.react("itsCtrlChart", [cr, tr1], sceneLayout({
     height: 320, showlegend: true, legend: { orientation: "h", y: 1.12 },
     xaxis: { title: tr("期序", "period") }, yaxis: { title: tr("結果", "outcome") },

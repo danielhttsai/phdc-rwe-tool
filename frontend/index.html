@@ -1769,7 +1769,7 @@ logit outcome c.exposed##c.period x1 x2, or</code></pre>
     <div class="banner" data-en="⚠ The built-in data is <b>purely fictional, synthetic demo data</b>, not real data, for teaching only.">⚠ 本工具的內建資料為<b>純屬虛構的合成示範資料</b>，非真實資料，僅供教學展示。</div>
     <h1 data-en="A fifth trick: watch a trend get interrupted (Interrupted Time Series)">第五種招式：看一條趨勢「被打斷」（中斷時間序列）</h1>
     <p class="lead" data-en="No control group, no instrument — just <b>one outcome tracked over many time points</b>, before and after an intervention that happened at a known time. Fit the pre-intervention trend, extrapolate it as the counterfactual ('what would have happened anyway'), and read the effect as the <b>immediate level jump</b> and the <b>change in trend</b> afterwards.">
-      沒有控制組、沒有工具，只有<b>一個結果在許多時間點上的追蹤</b>，橫跨一個發生在已知時點的介入前後。
+      沒有對照組、沒有工具，只有<b>一個結果在許多時間點上的追蹤</b>，橫跨一個發生在已知時點的介入前後。
       配出介入前的趨勢、外推當作反事實（沒介入本來會怎樣），再把效果讀成介入當下的<b>水準跳變</b>
       與其後的<b>趨勢改變</b>。
     </p>
@@ -1851,7 +1851,7 @@ logit outcome c.exposed##c.period x1 x2, or</code></pre>
       <p data-en="The others all compare groups (treated vs control, above vs below a cutoff, high- vs low-uptake strata). ITS compares <b>a unit to its own past</b>: the counterfactual is the extrapolated pre-trend, not another group. That makes it cheap and widely usable — but its single big risk is that <b>something else happened at the same time</b> as the intervention. A controlled ITS (⑤) borrows DiD's logic by adding a comparison series to guard against exactly that.">
         其他方法都在比較『組』（處置 vs 對照、門檻上 vs 下、高採用 vs 低採用層）。ITS 比的是<b>一個單位和它自己的過去</b>：
         反事實是外推的前趨勢，而不是另一組。這讓它便宜又通用，但它最大的單一風險是：<b>介入的同時還發生了別的事</b>。
-        控制組 ITS（⑤）借用 DiD 的邏輯，加一條對照序列，正是為了防這一手。
+        對照組 ITS（⑤）借用 DiD 的邏輯，加一條對照序列，正是為了防這一手。
       </p>
     </details>
     <details class="term itspower">
@@ -2010,7 +2010,7 @@ logit outcome c.exposed##c.period x1 x2, or</code></pre>
 
       <h2 data-en="Advanced variants (extensions of the design — not AI)">進階變形（設計／估計上的延伸：不是 AI）</h2>
       <p class="lead" data-en="These are standard ITS <b>extensions</b> (no machine learning): an autocorrelation-robust standard error, a control series, and a Bayesian counterfactual. The genuine ML upgrade lives in tab ⑤.">
-        這些是 ITS 的標準<b>延伸</b>（沒有用到機器學習）：自相關穩健標準誤、加一條控制序列、以及貝氏反事實。真正的 ML 升級放在分頁 ⑤。
+        這些是 ITS 的標準<b>延伸</b>（沒有用到機器學習）：自相關穩健標準誤、加一條對照序列、以及貝氏反事實。真正的 ML 升級放在分頁 ⑤。
       </p>
 
       <h3 data-en="① Autocorrelation &amp; HAC robust standard errors">① 自相關與 HAC 穩健標準誤</h3>
@@ -2023,11 +2023,11 @@ logit outcome c.exposed##c.period x1 x2, or</code></pre>
       </div>
       <p class="caption" id="itsHacReading"></p>
 
-      <h3 data-en="② Controlled ITS / triple difference">② 控制組 ITS／三重差分</h3>
+      <h3 data-en="② Controlled ITS / triple difference">② 對照組 ITS／三重差分</h3>
       <div class="card scene">
         <p data-en="If another big event coincides with the intervention, it shifts both the treated series (teal) and a control series (grey) the intervention does NOT touch. An uncontrolled ITS blames the whole shared jump on the intervention; differencing treated − control cancels it and leaves the true effect.">
-          若介入同時還有另一件大事，它會讓介入序列（青色）與一條<b>介入碰不到</b>的控制序列（灰色）一起跳。
-          未控制的 ITS 會把整個共同跳變算到介入頭上；做『介入減控制』的差分就消掉它、剩下真效果。
+          若介入同時還有另一件大事，它會讓介入序列（青色）與一條<b>介入碰不到</b>的對照序列（灰色）一起跳。
+          未對照的 ITS 會把整個共同跳變算到介入頭上；做『介入減對照』的差分就消掉它、剩下真效果。
         </p>
         <div id="itsCtrlChart" class="chart"></div>
       </div>
@@ -6305,7 +6305,7 @@ regress y treated external x, level(90)</code></pre>
       <div class="card"><h3 data-en="① Counterfactuals &amp; the estimand">① 反事實與估計目標</h3><p data-en="The <b>effect of treatment on the treated (ATT)</b>: in the treated group, observed post-change minus the change they would have had without the policy."><b>受處置者的效果（ATT）</b>：受處置組實際的前後變化，減掉他們「沒政策本來會有的變化」。</p></div>
       <div class="card"><h3 data-en="② Exchangeability · positivity · consistency">② 可交換性 · 正性 · 一致性</h3><p data-en="<b>Exchangeability</b> takes the form of <b>parallel trends</b>: absent the policy, both groups would change by the same amount. <b>Positivity</b>: both groups exist pre and post. <b>Consistency</b>: a well-defined policy at a known time."><b>可交換性</b>以<b>平行趨勢</b>呈現：沒政策時兩組會一起變一樣多。<b>正性</b>：兩組前後期都有。<b>一致性</b>：政策在已知時點、定義明確。</p></div>
       <div class="card"><h3 data-en="③ Where the &quot;exchangeability&quot; is borrowed from">③ 可交換性從哪借來</h3><p data-en="From the <b>control group's trend</b>. Differencing out fixed group gaps and the common time trend leaves the policy effect — <b>if</b> the trends really were parallel (check pre-trends in the event study).">來自<b>對照組的趨勢</b>。把固定的組間差與共同時間趨勢差掉，剩下的就是政策效果，<b>前提是</b>趨勢真的平行（用 event-study 看前期趨勢）。</p></div>
-      <div class="card"><h3 data-en="④ In What If">④ 對應《What If》</h3><p data-en="A controlled before-after comparison; relates to confounding and time-varying treatments. Hernán &amp; Robins, <i>Causal Inference: What If</i> (2020). Free book online.">控制組前後比較；與「混淆」「時變治療」相關。Hernán &amp; Robins, <i>Causal Inference: What If</i> (2020)。<a href="https://www.hsph.harvard.edu/miguel-hernan/causal-inference-book/" target="_blank" rel="noopener">免費電子書</a>。</p></div>
+      <div class="card"><h3 data-en="④ In What If">④ 對應《What If》</h3><p data-en="A controlled before-after comparison; relates to confounding and time-varying treatments. Hernán &amp; Robins, <i>Causal Inference: What If</i> (2020). Free book online.">對照組前後比較；與「混淆」「時變治療」相關。Hernán &amp; Robins, <i>Causal Inference: What If</i> (2020)。<a href="https://www.hsph.harvard.edu/miguel-hernan/causal-inference-book/" target="_blank" rel="noopener">免費電子書</a>。</p></div>
     </div>
   </section>
 
@@ -9041,7 +9041,7 @@ teffects aipw (Y x1 x2 x3 x4 x5) (A x1 x2 x3 x4 x5)</code></pre>
       <li data-ref="its">Bernal, J. L., Cummins, S., & Gasparrini, A. (2017). Interrupted time series regression for the evaluation of public health interventions: a tutorial. <i>International Journal of Epidemiology, 46</i>(1), 348–355. <a href="https://doi.org/10.1093/ije/dyw098" target="_blank" rel="noopener">https://doi.org/10.1093/ije/dyw098</a><span class="ref-oa" data-en="open access">開放取用</span><span class="ref-why" data-en="The most-cited ITS tutorial: how to code the segmented-regression terms and correct the standard errors, all in one paper.">ITS 最常被引用的入門教學，分段迴歸怎麼設變數、標準誤怎麼修，一篇講完。</span></li>
       <li data-ref="its">Schaffer, A. L., Curtis, H. J., & Speed, V. (2026). Interrupted time series analysis for policy evaluation. <i>JAMA Internal Medicine, 186</i>(6), 764–765. <a href="https://doi.org/10.1001/jamainternmed.2026.0827" target="_blank" rel="noopener">https://doi.org/10.1001/jamainternmed.2026.0827</a><span class="ref-why" data-en="The plain-language JAMA Guide to Statistics and Methods entry: two pages that separate level shift from slope change.">JAMA 統計與方法指引的白話版，兩頁釐清水準跳變與斜率改變的差別。</span></li>
       <li class="ref-head" data-ref="its" data-en="Worked applications">應用範例</li>
-      <li data-ref="its">Romanowski, K., Law, M. R., Karim, M. E., Campbell, J. R., Hossain, M. B., Gilbert, M., Cook, V. J., & Johnston, J. C. (2023). Healthcare utilization after respiratory tuberculosis: a controlled interrupted time series analysis. <i>Clinical Infectious Diseases, 77</i>(6), 883–891. <a href="https://doi.org/10.1093/cid/ciad290" target="_blank" rel="noopener">https://doi.org/10.1093/cid/ciad290</a><span class="ref-oa" data-en="open access">開放取用</span><span class="ref-why" data-en="A template for controlled ITS in practice: how the control series was chosen and how results were presented.">控制組 ITS 的實作範本，可以看到對照序列怎麼挑、結果怎麼呈現。</span></li>
+      <li data-ref="its">Romanowski, K., Law, M. R., Karim, M. E., Campbell, J. R., Hossain, M. B., Gilbert, M., Cook, V. J., & Johnston, J. C. (2023). Healthcare utilization after respiratory tuberculosis: a controlled interrupted time series analysis. <i>Clinical Infectious Diseases, 77</i>(6), 883–891. <a href="https://doi.org/10.1093/cid/ciad290" target="_blank" rel="noopener">https://doi.org/10.1093/cid/ciad290</a><span class="ref-oa" data-en="open access">開放取用</span><span class="ref-why" data-en="A template for controlled ITS in practice: how the control series was chosen and how results were presented.">對照組 ITS 的實作範本，可以看到對照序列怎麼挑、結果怎麼呈現。</span></li>
       <li class="ref-head" data-ref="its" data-en="Extensions &amp; critique">延伸與批評</li>
       <li data-ref="its">Zhang, F., Wagner, A. K., &amp; Ross-Degnan, D. (2011). Simulation-based power calculation for designing interrupted time series analyses of health policy interventions. <i>Journal of Clinical Epidemiology, 64</i>(11), 1252-1261. <a href="https://doi.org/10.1016/j.jclinepi.2011.02.007" target="_blank" rel="noopener">https://doi.org/10.1016/j.jclinepi.2011.02.007</a><span class="ref-why" data-en="Simulated power tables for segmented AR models: how many time points you need once autocorrelation and effect size are taken into account.">分段自迴歸模型的模擬檢定力表，把「要幾個時間點」放在自相關與效果量底下一起回答。</span></li>
       <li data-ref="its">Liu, W., Ye, S., Barton, B. A., Fischer, M. A., Lawrence, C., Rahn, E. J., Danila, M. I., Saag, K. G., Harris, P. A., Lemon, S. C., Allison, J. J., &amp; Zhang, B. (2019). Simulation-based power and sample size calculation for designing interrupted time series analyses of count outcomes in evaluation of health policy interventions. <i>Contemporary Clinical Trials Communications, 17</i>, 100474. <a href="https://doi.org/10.1016/j.conctc.2019.100474" target="_blank" rel="noopener">https://doi.org/10.1016/j.conctc.2019.100474</a><span class="ref-oa" data-en="open access">開放取用</span><span class="ref-why" data-en="The count-outcome version of the same question, which is the usual case for rates and admissions.">同一個問題的計數結果版本，發生率與住院數這類資料要看這篇。</span></li>
