@@ -4006,7 +4006,7 @@ const DBNODES = {
 const DBRECS = {
   dNHI: { db: "nhi",
     title: { zh: "健保資料庫（NHIRD）", en: "Taiwan NHI claims (NHIRD)" },
-    why: { zh: "近乎全民的給藥與診斷，最適合<b>罕見結果</b>與需要人內暴露變異的<b>自身對照</b>設計。可再串<b>癌登、死亡檔</b>。缺點是<b>沒有檢驗值</b>與臨床細節、看不到處方的適應症。", en: "Near-census dispensing + diagnoses: ideal for <b>rare outcomes</b> and <b>self-controlled</b> designs needing within-person variation; can be linked to the <b>cancer registry and death file</b>. Weak on <b>lab values</b>, clinical detail and the prescribing indication." },
+    why: { zh: "近乎全民的給藥與診斷，最適合<b>罕見結果</b>與需要個人內暴露變異的<b>自身對照</b>設計。可再串<b>癌登、死亡檔</b>。缺點是<b>沒有檢驗值</b>與臨床細節、看不到處方的適應症。", en: "Near-census dispensing + diagnoses: ideal for <b>rare outcomes</b> and <b>self-controlled</b> designs needing within-person variation; can be linked to the <b>cancer registry and death file</b>. Weak on <b>lab values</b>, clinical detail and the prescribing indication." },
     scenario: { zh: "藥物X 情境：藥物X 是否短暫升高某慢性病患者的<b>急性住院</b>風險？用同一個人「用藥前後」比。", en: "Drug-X scenario: does drug X transiently raise the risk of an <b>acute hospitalisation</b> in a chronic-disease population? Compare each person before vs after their own use." },
     watch: { zh: "沒有檢驗值 → 適應症／嚴重度混淆難校正；診斷碼的效度要驗證。", en: "No labs → hard to adjust confounding by indication/severity; validate the diagnosis codes." },
     designs: [{ m: "sccs", l: "SCCS" }, { m: "cctc", l: "CCTC" }, { m: "cc", l: "CC" }, { m: "perr", l: "PERR" }, { m: "seq", l: "Seq" }] },
