@@ -1559,12 +1559,18 @@ def pssa_example():
 
 @app.post("/api/pssa_analyze")
 def pssa_analyze(req: PssaRequest):
-    return _clean(pssa_core.full_pssa(_load_pssa(req.source), lang=req.lang))
+    try:
+        return _clean(pssa_core.full_pssa(_load_pssa(req.source), lang=req.lang))
+    except pssa_core.PssaInputError as exc:
+        raise HTTPException(422, str(exc)) from None
 
 
 @app.post("/api/pssa_assumptions")
 def pssa_assumptions_check(req: PssaRequest):
-    return _clean(pssa_assumptions.run_dashboard(_load_pssa(req.source), lang=req.lang))
+    try:
+        return _clean(pssa_assumptions.run_dashboard(_load_pssa(req.source), lang=req.lang))
+    except pssa_core.PssaInputError as exc:
+        raise HTTPException(422, str(exc)) from None
 
 
 @app.get("/api/pssa_interactive")

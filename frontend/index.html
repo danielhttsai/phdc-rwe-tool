@@ -5477,21 +5477,21 @@ logit case vaccinated if tested == 1, or</code></pre>
   <!-- ===================== PSSA ③ 資料分析 ===================== -->
   <section id="pssaanalyze" class="panel">
     <h1 data-en="Data analysis: crude SR vs adjusted SR (aSR = cSR ÷ SRnull)">資料分析：未校正 SR vs 校正 SR（aSR ＝ cSR ÷ SRnull）</h1>
-    <p class="lead" data-en="Load the built-in new-user cohort (first-ever initiation months of the index drug A and the marker drug B). The tool reports the <b>crude SR</b> (confounded by the prescribing trend), the <b>SRnull</b> it implies, and the <b>adjusted SR</b> aSR = cSR ÷ SRnull with a 95% CI, and whether the pair is <b>flagged as a signal</b> (aSR CI excludes 1).">
-      載入內建的新使用者世代（指標藥 A 與標記藥 B 的<b>首次</b>起始月）。工具回報<b>未校正 SR</b>（被處方趨勢偏）、它隱含的 <b>SRnull</b>、以及<b>校正 SR</b> aSR ＝ cSR ÷ SRnull 附 95% CI，並判斷這對是否<b>被標為訊號</b>（aSR 的 CI 不含 1）。
+    <p class="lead" data-en="Load the built-in new-user cohort (first-ever initiation months of the index drug A and the marker drug B). The tool reports the <b>crude SR</b> (confounded by the prescribing trend), the <b>SRnull</b> it implies, and the <b>adjusted SR</b> aSR = cSR ÷ SRnull with a 95% CI, and whether the pair is <b>flagged as a signal</b> (the aSR CI lower bound exceeds 1).">
+      載入內建的新使用者世代（指標藥 A 與標記藥 B 的<b>首次</b>起始月）。工具回報<b>未校正 SR</b>（被處方趨勢偏）、它隱含的 <b>SRnull</b>、以及<b>校正 SR</b> aSR ＝ cSR ÷ SRnull 附 95% CI，並判斷這對是否<b>被標為訊號</b>（aSR 的 CI 下限高於 1）。
     </p>
     <div class="datasource">
       <button id="usePssaExample" class="btn primary" data-en="Load built-in cohort">載入內建世代範例</button>
       <span class="or" data-en="or">或</span>
       <label class="btn"><span data-en="Upload CSV">上傳 CSV</span><input type="file" id="pssaFileInput" accept=".csv" hidden /></label>
-      <span id="pssaDataStatus" class="muted" data-en="No data loaded yet">尚未載入資料</span>
+      <span id="pssaDataStatus" class="muted">尚未載入資料</span>
     </div>
     <div id="pssaAnalyzeOut" class="hidden">
       <h2 data-en="Sequence-ratio estimates">順序比估計</h2>
       <div class="result-cards" id="pssaAnalyzeCards"></div>
       <div id="pssaAnalyzeChart" class="chart"></div>
-      <p class="caption" data-en="The crude SR bar is lifted above 1 by the prescribing trend; dividing by SRnull gives the adjusted SR, the real signal. A 95% CI that excludes 1 flags the pair.">
-        未校正 SR 那條被處方趨勢抬到 1 以上；除以 SRnull 得到校正 SR，才是真正的訊號。95% CI 不含 1 就把這對標出來。</p>
+      <p class="caption" data-en="Teaching estimate using the input initiation-time margins and treating SRnull as fixed. Positive screening signal: 95% CI entirely above 1; reverse asymmetry: entirely below 1. Neither establishes causation.">
+        此教學估計使用輸入資料的邊際起始時間，將 SRnull 視為固定。95% CI 全在 1 以上為正向訊號，全在 1 以下為反向不對稱；均不能證明因果。</p>
     </div>
   
     <hr class="merge-sep" />
@@ -5544,7 +5544,7 @@ summarize index_first</code></pre>
     </p>
     <div id="pssaOverall" class="overall hidden"></div>
     <div id="pssaAssumeCards" class="assume-cards"></div>
-    <p id="pssaAssumeHint" class="muted" data-en="Loading…">載入中…</p>
+    <p id="pssaAssumeHint" class="muted">載入中…</p>
   </section>
 
   <!-- ===================== PSSA ⑤ 用 AI 強化（核心無 ML；前沿＝TreeScan 高通量篩檢）===================== -->
@@ -9358,6 +9358,6 @@ teffects aipw (Y x1 x2 x3 x4 x5) (A x1 x2 x3 x4 x5)</code></pre>
 </aside>
 
 <script defer src="i18n.js?v=128"></script>
-<script defer src="app.js?v=130"></script>
+<script defer src="app.js?v=131"></script>
 </body>
 </html>

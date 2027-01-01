@@ -9830,7 +9830,7 @@ function drawTndMl(s) {
 // PSSA — Prescription Sequence Symmetry Analysis (20th method)
 // crude SR (trend-confounded) ÷ SRnull (trend baseline) = adjusted SR; aSR>1 = signal
 // ======================================================================
-const pssaState = { source: null };
+const pssaState = { source: null, phase: "idle", loadId: 0, analysisId: 0, dashId: 0, name: "", error: "" };
 let pssaLearnReady = false, pssaPlayReady = false, pssaAnalyzeReady = false, pssaAssumeReady = false;
 
 // ① learn scene: within-person; the prescribing trend is the only back door left
@@ -9900,44 +9900,84 @@ function drawPssaPlay(d) {
 }
 
 // ③ data analysis — crude SR vs adjusted SR
-function initPssaAnalyze() { if (pssaAnalyzeReady) return; pssaAnalyzeReady = true; document.getElementById("usePssaExample").click(); }
-document.getElementById("usePssaExample").addEventListener("click", async () => {
+function initPssaAnalyze() {
+  if (pssaAnalyzeReady) return; pssaAnalyzeReady = true;
+  if (pssaState.phase === "idle") document.getElementById("usePssaExample").click();
+}
+function pssaStatus() {
   const st = document.getElementById("pssaDataStatus");
+  if (pssaState.phase === "idle") st.textContent = tr("尚未載入資料", "No data loaded yet");
+  else if (pssaState.phase === "loading") st.textContent = tr("載入中…", "Loading…");
+  else if (pssaState.error) st.textContent = tr("無法分析：", "Unable to analyze: ") + pssaState.error;
+  else st.textContent = tr("已載入：", "Loaded: ") + (pssaState.source === "example_pssa" ? tr("內建世代範例", "Built-in cohort") : pssaState.name);
+}
+function clearPssaDash() {
+  ++pssaState.dashId;
+  state.pssaDash = null;
+  document.getElementById("pssaOverall").classList.add("hidden");
+  document.getElementById("pssaAssumeCards").innerHTML = "";
+  const hint = document.getElementById("pssaAssumeHint");
+  hint.classList.remove("hidden");
+  hint.textContent = tr("尚無目前資料的檢查結果。", "No checks for the current data yet.");
+}
+function clearPssaAnalyze() {
+  ++pssaState.analysisId;
+  state.pssaAnalyze = null;
+  document.getElementById("pssaAnalyzeOut").classList.add("hidden");
+  document.getElementById("pssaAnalyzeCards").innerHTML = "";
+  clearPssaDash();
+}
+async function loadPssaSource(file) {
+  const id = ++pssaState.loadId;
+  pssaState.source = null; pssaState.phase = "loading";
+  pssaState.error = ""; pssaState.name = file ? file.name : "";
+  clearPssaAnalyze(); pssaStatus();
   try {
-    await getJSON(`${API}/api/pssa_example`);
-    pssaState.source = "example_pssa";
-    st.textContent = tr("已載入內建世代範例", "Built-in cohort loaded");
-    runPssaAnalyze();
-  } catch (e) { st.textContent = tr("載入失敗：", "Failed: ") + e.message; }
-});
-document.getElementById("pssaFileInput").addEventListener("change", async (ev) => {
-  const f = ev.target.files[0]; if (!f) return;
-  const st = document.getElementById("pssaDataStatus"); st.textContent = tr("上傳中…", "Uploading…");
-  try {
-    const fd = new FormData(); fd.append("file", f);
-    const d = await (await fetch(`${API}/api/upload`, { method: "POST", body: fd })).json();
-    pssaState.source = d.token;
-    st.textContent = tr("已載入：", "Loaded: ") + f.name;
-    runPssaAnalyze();
-  } catch (e) { st.textContent = tr("上傳失敗：", "Upload failed: ") + e.message; }
+    let source = "example_pssa";
+    if (file) {
+      const fd = new FormData(); fd.append("file", file);
+      const res = await fetch(`${API}/api/upload`, { method: "POST", body: fd });
+      const d = await res.json();
+      if (!res.ok || typeof d.token !== "string" || !d.token) throw new Error(typeof d.detail === "string" ? d.detail : tr("上傳失敗", "Upload failed"));
+      source = d.token;
+    } else await getJSON(`${API}/api/pssa_example`);
+    if (id !== pssaState.loadId) return;
+    pssaState.source = source; pssaState.phase = "ready"; pssaStatus();
+    await runPssaAnalyze();
+  } catch (e) {
+    if (id !== pssaState.loadId) return;
+    pssaState.phase = "failed"; pssaState.error = e.message; pssaStatus();
+  }
+}
+document.getElementById("usePssaExample").addEventListener("click", () => loadPssaSource(null));
+document.getElementById("pssaFileInput").addEventListener("change", (ev) => {
+  const f = ev.target.files[0]; if (f) loadPssaSource(f);
 });
 async function runPssaAnalyze() {
-  if (!pssaState.source) return;
+  if (!pssaState.source || pssaState.phase !== "ready") { pssaStatus(); return; }
+  clearPssaAnalyze();
+  const id = pssaState.analysisId, source = pssaState.source, lng = lang();
+  pssaState.error = ""; pssaStatus();
   try {
-    const a = await postJSON(`${API}/api/pssa_analyze`, { source: pssaState.source, lang: lang() });
+    const a = await postJSON(`${API}/api/pssa_analyze`, { source, lang: lng });
+    if (id !== pssaState.analysisId || source !== pssaState.source || lng !== lang()) return;
     renderPssaAnalyze(a);
     runPssaAssumptions();
-  } catch (e) { /* ignore */ }
+  } catch (e) {
+    if (id !== pssaState.analysisId || source !== pssaState.source || lng !== lang()) return;
+    clearPssaAnalyze(); pssaState.error = e.message; pssaStatus();
+    document.getElementById("pssaAssumeHint").textContent = tr("無法分析：", "Unable to analyze: ") + e.message;
+  }
 }
 function renderPssaAnalyze(a) {
   document.getElementById("pssaAnalyzeOut").classList.remove("hidden");
   state.pssaAnalyze = a;
   const ci = a.ci && a.ci[0] != null ? ` (95% CI ${fmt(a.ci[0], 2)}–${fmt(a.ci[1], 2)})` : "";
-  const sig = a.signal ? tr("✔ 標為訊號", "✔ flagged as a signal") : tr("✘ 未達訊號", "✘ no signal");
+  const sig = a.signal ? tr("✔ 正向訊號", "✔ positive signal") : a.ci[1] < 1 ? tr("反向不對稱", "reverse asymmetry") : tr("未達正向訊號", "no positive signal");
   const cards = [
     [tr("校正順序比 aSR ＝ cSR ÷ SRnull", "adjusted SR (aSR = cSR ÷ SRnull)"), fmt(a.asr, 2), a.interpretation + ci, true],
     [tr("未校正順序比 cSR（趨勢偏）", "crude SR (trend-biased)"), fmt(a.csr, 2),
-      tr("先 A 後 B vs 先 B 後 A，未除趨勢，被處方趨勢抬高。", "A-then-B vs B-then-A, trend not removed — lifted by the prescribing trend."), false],
+      tr("兩方向各加 0.5 的未校正順序比，可能受處方趨勢影響。", "Unadjusted order ratio with 0.5 added to each count; may reflect prescribing trends."), false],
     [tr("虛無順序比 SRnull", "null SR (SRnull)"), fmt(a.srnull, 2),
       tr("「只有趨勢」時 cSR 的期望；越遠離 1 趨勢越強。", "the cSR expected under the trend alone; the further from 1, the stronger the trend."), false],
     [tr("訊號判定", "signal verdict"), sig,
@@ -9965,11 +10005,17 @@ function drawPssaAnalyze(a) {
 // ④ assumptions C1–C5
 function initPssaAssume() { if (pssaAssumeReady) return; pssaAssumeReady = true; runPssaAssumptions(); }
 async function runPssaAssumptions() {
-  const src = pssaState.source || "example_pssa";
-  let out;
-  try { out = await postJSON(`${API}/api/pssa_assumptions`, { source: src, lang: lang() }); } catch (e) { return; }
-  state.pssaDash = out;
-  renderPssaAssumptions(out);
+  if (pssaState.phase !== "idle" && (!pssaState.source || !state.pssaAnalyze)) return;
+  clearPssaDash();
+  const id = pssaState.dashId, source = pssaState.source || "example_pssa", lng = lang();
+  try {
+    const out = await postJSON(`${API}/api/pssa_assumptions`, { source, lang: lng });
+    if (id !== pssaState.dashId || lng !== lang()) return;
+    state.pssaDash = out; renderPssaAssumptions(out);
+  } catch (e) {
+    if (id !== pssaState.dashId || lng !== lang()) return;
+    document.getElementById("pssaAssumeHint").textContent = tr("無法檢查：", "Unable to check: ") + e.message;
+  }
 }
 function renderPssaAssumptions(out) {
   const hint = document.getElementById("pssaAssumeHint"); if (hint) hint.classList.add("hidden");

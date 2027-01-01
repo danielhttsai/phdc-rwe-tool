@@ -85,3 +85,44 @@ def test_interpretation_bilingual():
 if __name__ == "__main__":
     import sys
     sys.exit(pytest.main([__file__, "-q"]))
+
+
+@pytest.mark.parametrize("a,b", [
+    ([], []), ([1, 2, 3], [1, 2, 3]), ([1, 1], [1, 1]),
+    ([1, 1], [2, 2]), ([2, 2], [1, 1]),
+    ([1, 3, np.nan], [2, 1, 4]), ([1, 2], [2, np.inf]),
+    (["bad"], [2]),
+])
+@pytest.mark.parametrize("lang", ["zh", "en"])
+def test_no_valid_sequence_estimate(a, b, lang):
+    import pandas as pd
+    df = pd.DataFrame({"t_index": a, "t_marker": b})
+    with pytest.raises(pssa_core.PssaInputError):
+        pssa_core.full_pssa(df, lang)
+    with pytest.raises(pssa_core.PssaInputError):
+        pssa_assumptions.run_dashboard(df, lang)
+
+
+@pytest.mark.parametrize("a,b", [
+    ([1, 3], [2, 4]), ([2, 4], [1, 3]),
+    ([1, 2, 3], [1, 3, 2]), ([1, 1, 2, 3], [1, 2, 2, 1]),
+])
+def test_empirical_strict_order_support(a, b):
+    import pandas as pd
+    A, B = np.asarray(a), np.asarray(b)
+    r = pssa_core.full_pssa(pd.DataFrame({"t_index": A, "t_marker": B}), "en")
+    ab = np.sum(A[:, None] < B[None, :])
+    ba = np.sum(A[:, None] > B[None, :])
+    assert np.isclose(r["srnull"], ab / ba)
+    assert r["a_index_first"] == np.sum(A < B)
+    assert r["b_marker_first"] == np.sum(A > B)
+    assert np.isclose(r["asr"], r["csr"] / r["srnull"])
+
+
+def test_reverse_asymmetry_is_not_a_positive_signal():
+    import pandas as pd
+    df = pd.DataFrame({"t_index": [2, 4] * 500, "t_marker": [1, 3] * 500})
+    r = pssa_core.full_pssa(df, "en")
+    assert r["ci"][1] < 1 and not r["signal"]
+    assert "reverse sequence asymmetry" in r["interpretation"]
+    assert "CI includes 1" not in r["interpretation"]

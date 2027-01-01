@@ -18,39 +18,67 @@ import numpy as np
 from i18n import t
 
 
-def _srnull_empirical(tA, tB):
+class PssaInputError(ValueError):
+    """The supplied paired initiation times cannot support this teaching estimate."""
+
+
+def _srnull_empirical(tA, tB, lang="zh"):
     """Expected SR under independence, from the marginal initiation-time distributions:
     P(A before B) = mean_i[1 − F_B(tA_i)], P(B before A) = mean_j[1 − F_A(tB_j)]."""
     sA = np.sort(tA); sB = np.sort(tB)
-    Fb_at_tA = np.searchsorted(sB, tA, side="right") / max(len(sB), 1)
-    Fa_at_tB = np.searchsorted(sA, tB, side="right") / max(len(sA), 1)
-    pAB = np.mean(1.0 - Fb_at_tA); pBA = np.mean(1.0 - Fa_at_tB)
-    return float(pAB / max(pBA, 1e-9))
+    # Strict order in both directions; ties contribute to neither probability.
+    # Keep all valid initiation times in the empirical marginal distributions.
+    pAB = np.mean(len(sB) - np.searchsorted(sB, tA, side="right")) / len(sB)
+    pBA = np.mean(len(sA) - np.searchsorted(sA, tB, side="right")) / len(sA)
+    if not (np.isfinite(pAB) and np.isfinite(pBA) and pAB > 0 and pBA > 0):
+        raise PssaInputError(t(lang, "SRnull 的兩個順序方向缺乏正值支撐，無法估計 aSR。",
+                               "aSR is not estimable: SRnull requires positive support for both sequence directions."))
+    return float(pAB / pBA)
 
 
 def full_pssa(df, lang="zh"):
-    tA = np.asarray(df["t_index"], float); tB = np.asarray(df["t_marker"], float)
+    try:
+        tA = np.asarray(df["t_index"], float); tB = np.asarray(df["t_marker"], float)
+    except (KeyError, TypeError, ValueError, OverflowError):
+        raise PssaInputError(t(lang, "需要數值欄位 t_index 與 t_marker。",
+                               "Numeric t_index and t_marker columns are required.")) from None
+    if tA.ndim != 1 or tB.ndim != 1 or tA.shape != tB.shape or not len(tA):
+        raise PssaInputError(t(lang, "需要至少一筆成對的起始時間。",
+                               "At least one paired initiation-time row is required."))
+    if not (np.isfinite(tA).all() and np.isfinite(tB).all()):
+        raise PssaInputError(t(lang, "起始時間有缺失或非有限值；請修正資料後再分析。",
+                               "Initiation times contain missing or nonfinite values; correct the data before analysis."))
     a = int(np.sum(tA < tB)); b = int(np.sum(tB < tA))
+    if a + b == 0:
+        raise PssaInputError(t(lang, "所有配對的起始時間相同，無順序資訊，無法估計。",
+                               "All paired initiation times are tied; there is no sequence information to estimate."))
     a_, b_ = a + 0.5, b + 0.5
     csr = a_ / b_
-    srnull = _srnull_empirical(tA, tB)
+    srnull = _srnull_empirical(tA, tB, lang)
     asr = csr / srnull
     se = np.sqrt(1.0 / a_ + 1.0 / b_)                       # SE of ln(SR); SRnull treated as fixed
     lo = float(asr * np.exp(-1.96 * se)); hi = float(asr * np.exp(1.96 * se))
     signal = lo > 1.0
 
+    # Positive-cascade screening criterion only, not proof of causation.
+    if signal:
+        verdict = t(lang, "CI 下限高於 1：正向順序不對稱訊號，需臨床與設計判斷。",
+                          "CI is above 1: positive sequence-asymmetry signal; clinical and design judgement is needed.")
+    elif hi < 1:
+        verdict = t(lang, "CI 上限低於 1：反向順序不對稱，非正向處方瀑布訊號。",
+                          "CI is below 1: reverse sequence asymmetry, not a positive cascade signal.")
+    else:
+        verdict = t(lang, "CI 包含 1：未達正向訊號，並非證明無關聯。",
+                          "CI includes 1: no positive signal; this does not prove no association.")
+    ties = len(tA) - a - b
     interp = t(
         lang,
-        f"在用過兩種藥的人裡，「先 A 後 B」{a} 人、「先 B 後 A」{b} 人 → <b>粗順序比 cSR ≈ {csr:.2f}</b>。"
-        f"但 cSR 被<b>處方趨勢</b>撐高（光看 cSR 會以為有強訊號）。除以純趨勢下的<b>SRnull ≈ {srnull:.2f}</b> 後："
-        f"<b>校正順序比 aSR ≈ {asr:.2f}</b>（95% CI {lo:.2f}～{hi:.2f}）。"
-        + (f"CI 不含 1 → <b>有訊號</b>：可能存在 A→不良反應→B 的處方瀑布。" if signal
-           else "CI 含 1 → <b>沒有訊號</b>：cSR 的高值其實只是趨勢造成的假象。"),
-        f"Among people who used both drugs, {a} were A-then-B and {b} were B-then-A → a <b>crude SR ≈ {csr:.2f}</b>. "
-        f"But the cSR is inflated by the <b>prescribing trend</b> (cSR alone looks like a strong signal). Dividing by the "
-        f"trend-only <b>SRnull ≈ {srnull:.2f}</b> gives the <b>adjusted SR ≈ {asr:.2f}</b> (95% CI {lo:.2f}–{hi:.2f}). "
-        + ("The CI excludes 1 → <b>a signal</b>: a possible A→adverse-event→B prescribing cascade." if signal
-           else "The CI includes 1 → <b>no signal</b>: the high cSR was just the prescribing trend, not causation."),
+        f"先 A 後 B：{a}；先 B 後 A：{b}；同時起始：{ties}（不計入順序人數）。"
+        f"本教學估計兩方向各加 0.5，cSR ≈ {csr:.2f}，以輸入資料的經驗邊際起始時間估計 SRnull ≈ {srnull:.2f}。"
+        f"aSR ≈ {asr:.2f}（95% CI {lo:.2f}～{hi:.2f}；將 SRnull 視為固定）。{verdict}",
+        f"A-then-B: {a}; B-then-A: {b}; tied: {ties} (excluded from sequence counts). "
+        f"This teaching estimate adds 0.5 to each direction: cSR ≈ {csr:.2f}; empirical input margins give SRnull ≈ {srnull:.2f}. "
+        f"aSR ≈ {asr:.2f} (95% CI {lo:.2f}–{hi:.2f}; SRnull treated as fixed). {verdict}",
     )
     return {
         "csr": csr, "srnull": srnull, "asr": asr, "ci": [lo, hi], "signal": bool(signal),
