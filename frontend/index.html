@@ -7875,7 +7875,7 @@ twoway (scatter response dose) (line phat dose, sort)</code></pre>
   <details class="term">
     <summary data-en="Show terminology">看專有名詞解釋</summary>
     <div class="tdef">
-      <h4>多效性 <span class="en">horizontal pleiotropy</span></h4>
+      <h4>水平多效性 <span class="en">horizontal pleiotropy</span></h4>
       <p data-en="A gene often does more than one job. Horizontal pleiotropy is when a variant affects the outcome through some pathway <b>other than</b> the exposure you're studying — for example a cholesterol variant that also independently affects inflammation, which itself affects heart disease. That extra path breaks MR's key &quot;exclusion&quot; rule: the variant is no longer influencing the outcome <i>only</i> through the exposure, so its Wald ratio is contaminated. On the scatter plot a pleiotropic variant sits <b>off</b> the line through the origin; if many do, the IVW slope is biased. MR-Egger handles this by allowing the line to have a non-zero intercept — a non-zero intercept is itself a warning that pleiotropy is present.">
         一個基因常常不只做一件事。水平多效性是指一個變異透過<b>暴露以外</b>的某條路徑影響結果，例如一個膽固醇變異同時獨立地影響發炎、而發炎本身又影響心臟病。這條額外路徑破壞了 MR 的關鍵「排除」規則：變異不再<i>只</i>透過暴露影響結果，於是它的 Wald 比值被汙染。在散佈圖上，有多效性的變異會<b>偏離</b>那條過原點的直線；若很多變異如此，IVW 斜率就有偏。MR-Egger 的處理方式是允許直線有不為 0 的截距，而這個不為 0 的截距本身就是「有多效性」的警訊。
       </p>
@@ -7908,7 +7908,7 @@ twoway (scatter response dose) (line phat dose, sort)</code></pre>
   <div class="card info">
     <h3 data-en="Steps">步驟</h3>
     <p data-en="Two-sample MR reads the two effect sizes from two separate GWAS. ① From the <b>exposure</b> GWAS, select variants robustly associated with it (genome-wide significant) and prune so they aren't correlated (LD clumping). ② Pull those same variants' effects from the <b>outcome</b> GWAS. ③ <b>Harmonise</b> so both effects refer to the same allele (a wrong-strand flip silently reverses a sign). ④ Compute each Wald ratio and combine by IVW. ⑤ Re-run with MR-Egger and weighted median, and test the MR-Egger intercept for pleiotropy.">
-      兩樣本 MR 從兩個獨立的 GWAS 讀出兩個效果量。① 從<b>暴露</b> GWAS 挑出與它穩健相關（達全基因組顯著）的變異，並做修剪使彼此不相關（LD clumping）。② 從<b>結果</b> GWAS 取出同一批變異的效果。③ <b>調和</b>，使兩邊效果都對應同一個等位基因（弄錯股向會悄悄翻轉正負號）。④ 算出每個 Wald 比值並以 IVW 合併。⑤ 再用 MR-Egger 與加權中位數重跑，並檢定 MR-Egger 截距是否有多效性。
+      兩樣本 MR 從兩個獨立的 GWAS 讀出兩個效果量。① 從<b>暴露</b> GWAS 挑出與它穩健相關（達全基因體顯著）的變異，並做修剪使彼此不相關（LD clumping）。② 從<b>結果</b> GWAS 取出同一批變異的效果。③ <b>調和</b>，使兩邊效果都對應同一個等位基因（弄錯股向會悄悄翻轉正負號）。④ 算出每個 Wald 比值並以 IVW 合併。⑤ 再用 MR-Egger 與加權中位數重跑，並檢定 MR-Egger 截距是否有多效性。
     </p>
   </div>
     <hr class="merge-sep" />
@@ -7956,7 +7956,7 @@ regress beta_out beta_exp [aw=w], noconstant
     <div class="card warn">
       <h3 data-en="① Relevance — beware weak instruments">① 相關性，當心弱工具</h3>
       <p data-en="The variants must <b>genuinely</b> move the exposure. Weak instruments (low <b>F-statistic</b>, rule of thumb F &lt; 10) bias two-sample MR toward the null and inflate variance. Use genome-wide-significant variants and report the F-statistic or the variance explained.">
-        變異必須<b>確實</b>能撼動暴露。弱工具（<b>F 統計量</b>偏低，經驗法則 F &lt; 10）會把兩樣本 MR 拉向虛無、並放大變異。請使用達全基因組顯著的變異，並報告 F 統計量或解釋的變異比例。
+        變異必須<b>確實</b>能撼動暴露。弱工具（<b>F 統計量</b>偏低，經驗法則 F &lt; 10）會把兩樣本 MR 拉向虛無、並放大變異。請使用達全基因體顯著的變異，並報告 F 統計量或解釋的變異比例。
       </p>
     </div>
     <div class="card warn">
@@ -8016,7 +8016,7 @@ regress beta_out beta_exp [aw=w], noconstant
     <div class="card">
       <h3 data-en="What if the instruments are weak?">如果工具很弱？</h3>
       <p data-en="Low-F instruments shrink the two-sample estimate toward zero and widen its interval, so a true effect can look null. Report the <b>F-statistic</b>, prefer genome-wide-significant variants, and where possible cross-check in an independent sample to gauge winner's-curse and weak-instrument bias.">
-        低 F 的工具會把兩樣本估計收向 0、並把區間拉寬，於是一個真實效果可能看起來像虛無。請報告 <b>F 統計量</b>、優先使用達全基因組顯著的變異，並盡量在獨立樣本交叉驗證，以評估勝者詛咒與弱工具偏誤。
+        低 F 的工具會把兩樣本估計收向 0、並把區間拉寬，於是一個真實效果可能看起來像虛無。請報告 <b>F 統計量</b>、優先使用達全基因體顯著的變異，並盡量在獨立樣本交叉驗證，以評估勝者詛咒與弱工具偏誤。
       </p>
     </div>
     <div class="card">
