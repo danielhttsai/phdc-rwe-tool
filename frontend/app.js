@@ -9648,7 +9648,7 @@ function drawGmMl(s) {
 // ======================================================================
 // TND — Test-Negative Design (19th method)
 // ======================================================================
-const tndState = { source: null };
+const tndState = { source: null, phase: "idle", loadId: 0, analysisId: 0, dashId: 0, name: "", error: "" };
 let tndLearnReady = false, tndPlayReady = false, tndAnalyzeReady = false,
     tndAssumeReady = false, tndMlCache = null;
 
@@ -9675,7 +9675,7 @@ function drawSceneTnd() {
       arr(2.1, 2.4, 2.1, 0.4, "#c0504d"),   // H→S
       arr(0.7, 1.3, 3.5, 1.3, TEAL),        // V→Y (effect)
       arr(3.5, 1.3, 2.1, 0.4, INK),         // Y→S (symptoms→tested)
-      { x: 2.1, y: 0.08, text: tr("方框＝條件在「被檢驗」上（對撞）；TND 用陰性對照保持非差別", "box = conditioning on 'tested' (a collider); TND keeps it non-differential via test-negative controls"), showarrow: false, font: { size: 8.5, color: SLATE } },
+      { x: 2.1, y: 0.08, text: tr("方框＝條件在「被檢驗」上（對撞）；偏誤能否抵銷取決於假設", "box = conditioning on tested (a collider); bias cancellation depends on assumptions"), showarrow: false, font: { size: 8.5, color: SLATE } },
     ],
   }), SCENE_CFG);
 }
@@ -9704,7 +9704,7 @@ function drawTndPlay(d) {
   if (!document.getElementById("tndPlayChart")) return;
   const g = d.grid;
   Plotly.react("tndPlayChart", [
-    { x: g.cs, y: g.cs.map(() => g.true), mode: "lines", type: "scatter", name: tr("真值 VE", "true VE"), line: { color: GREEN, width: 2, dash: "dash" } },
+    { x: g.cs, y: g.cs.map(() => g.true), mode: "lines", type: "scatter", name: tr("模擬勝算尺度參考", "simulated odds-scale reference"), line: { color: GREEN, width: 2, dash: "dash" } },
     { x: g.cs, y: g.naive, mode: "lines+markers", type: "scatter", name: tr("未校正 VE", "naive VE"), line: { color: AMBER, width: 3 }, marker: { size: 5 } },
     { x: g.cs, y: g.tnd, mode: "lines+markers", type: "scatter", name: "TND VE", line: { color: TEAL, width: 3 }, marker: { size: 5 } },
     { x: [d.cseek], y: [d.tnd], mode: "markers", type: "scatter", marker: { color: INK, size: 11, symbol: "x" }, showlegend: false },
@@ -9715,79 +9715,142 @@ function drawTndPlay(d) {
   }), SCENE_CFG);
 }
 
-// ③ analyze (fixed columns; load + auto-run)
-function initTndAnalyze() { if (tndAnalyzeReady) return; tndAnalyzeReady = true; document.getElementById("useTndExample").click(); }
-document.getElementById("useTndExample").addEventListener("click", async () => {
+// ③ analyze — fixed columns; an invalid or superseded source cannot retain a result.
+function tndStatus() {
   const st = document.getElementById("tndDataStatus");
+  if (tndState.phase === "idle") st.textContent = tr("尚未載入資料", "No data loaded yet");
+  else if (tndState.phase === "loading") st.textContent = tr("載入中…", "Loading…");
+  else if (tndState.error) st.textContent = tr("無法分析：", "Unable to analyze: ") + tndState.error;
+  else st.textContent = tr("已載入：", "Loaded: ") + (tndState.source === "example_tnd" ? tr("內建合成範例", "Built-in synthetic example") : tndState.name);
+}
+function clearTndDash() {
+  ++tndState.dashId;
+  state.tndDash = null;
+  document.getElementById("tndOverall").classList.add("hidden");
+  document.getElementById("tndAssumeCards").innerHTML = "";
+  const hint = document.getElementById("tndAssumeHint");
+  hint.classList.remove("hidden");
+  hint.textContent = tr("尚無目前資料的檢查結果。", "No checks for the current data yet.");
+}
+function clearTndAnalyze() {
+  ++tndState.analysisId;
+  state.tndAnalyze = null;
+  document.getElementById("tndAnalyzeOut").classList.add("hidden");
+  document.getElementById("tndAnalyzeCards").innerHTML = "";
+  if (typeof Plotly !== "undefined" && typeof Plotly.purge === "function") Plotly.purge("tndAnalyzeChart");
+  clearTndDash();
+}
+async function loadTndSource(file) {
+  const id = ++tndState.loadId;
+  tndState.source = null; tndState.phase = "loading";
+  tndState.error = ""; tndState.name = file ? file.name : "";
+  clearTndAnalyze(); tndStatus();
   try {
-    const d = await getJSON(`${API}/api/tnd_example`);
-    tndState.source = "example_tnd";
-    st.textContent = tr(`已載入內建範例（${d.n} 人，合成虛構）`, `Loaded built-in example (${d.n} people, synthetic)`);
-    runTndAnalyze();
-  } catch (e) { st.textContent = tr("載入失敗：", "Load failed: ") + e.message; }
-});
-document.getElementById("tndFileInput").addEventListener("change", async (ev) => {
-  const file = ev.target.files[0]; if (!file) return;
-  const fd = new FormData(); fd.append("file", file);
-  const st = document.getElementById("tndDataStatus"); st.textContent = tr("上傳中…", "Uploading…");
-  try {
-    const r = await fetch(`${API}/api/upload`, { method: "POST", body: fd });
-    if (!r.ok) throw new Error((await r.json()).detail);
-    const d = await r.json();
-    tndState.source = d.token;
-    st.textContent = tr(`已上傳「${file.name}」（${d.n} 列）`, `Uploaded "${file.name}" (${d.n} rows)`);
-    runTndAnalyze();
-  } catch (e) { st.textContent = tr("上傳失敗：", "Upload failed: ") + e.message; }
+    let source = "example_tnd";
+    if (file) {
+      const fd = new FormData(); fd.append("file", file);
+      const res = await fetch(`${API}/api/upload`, { method: "POST", body: fd });
+      const d = await res.json();
+      if (!res.ok || typeof d.token !== "string" || !d.token) throw new Error(typeof d.detail === "string" ? d.detail : tr("上傳失敗", "Upload failed"));
+      source = d.token;
+    } else await getJSON(`${API}/api/tnd_example`);
+    if (id !== tndState.loadId) return;
+    tndState.source = source; tndState.phase = "ready"; tndStatus();
+    await runTndAnalyze();
+  } catch (e) {
+    if (id !== tndState.loadId) return;
+    tndState.phase = "failed"; tndState.error = e.message; tndStatus();
+    document.getElementById("tndAssumeHint").textContent = tr("載入失敗：", "Load failed: ") + e.message;
+  }
+}
+function initTndAnalyze() {
+  if (tndAnalyzeReady) return; tndAnalyzeReady = true;
+  if (tndState.phase === "idle") loadTndSource(null);
+}
+document.getElementById("useTndExample").addEventListener("click", () => loadTndSource(null));
+document.getElementById("tndFileInput").addEventListener("change", (ev) => {
+  const file = ev.target.files[0]; if (file) { ev.target.value = ""; loadTndSource(file); }
 });
 async function runTndAnalyze() {
-  if (!tndState.source) return;
+  if (!tndState.source || tndState.phase !== "ready") { tndStatus(); return; }
+  clearTndAnalyze();
+  const id = tndState.analysisId, source = tndState.source, lng = lang();
+  tndState.error = ""; tndStatus();
   try {
-    const a = await postJSON(`${API}/api/tnd_analyze`, { source: tndState.source, lang: lang() });
+    const a = await postJSON(`${API}/api/tnd_analyze`, { source, lang: lng });
+    if (id !== tndState.analysisId || source !== tndState.source || lng !== lang()) return;
     renderTndAnalyze(a);
     runTndAssumptions();
-  } catch (e) { alert(tr("分析失敗：", "Analysis failed: ") + e.message); }
+  } catch (e) {
+    if (id !== tndState.analysisId || source !== tndState.source || lng !== lang()) return;
+    clearTndAnalyze(); tndState.error = e.message; tndStatus();
+    document.getElementById("tndAssumeHint").textContent = tr("無法分析：", "Unable to analyze: ") + e.message;
+  }
 }
 function renderTndAnalyze(a) {
+  if (!Number.isFinite(a.ve_tnd) || !Number.isFinite(a.or_tnd)) throw new Error(tr("TND 結果不可估計。", "TND estimate is unavailable."));
   document.getElementById("tndAnalyzeOut").classList.remove("hidden");
-  const pct = (v) => (v * 100).toFixed(0) + "%";
-  const ci = a.ci_tnd && a.ci_tnd[0] != null ? ` (95% CI ${pct(a.ci_tnd[0])}–${pct(a.ci_tnd[1])})` : "";
+  state.tndAnalyze = a;
+  const pct = (v) => Number.isFinite(v) ? (v * 100).toFixed(1) + "%" : "—";
+  const hasTruth = tndState.source === "example_tnd" && Number.isFinite(a.ve_true);
+  const hasNaive = Number.isFinite(a.ve_naive);
   const cards = [
-    [tr("未校正病例對照 VE（偏）", "naive case-control VE (biased)"), pct(a.ve_naive),
-      tr("一般族群對照，被就醫傾向往下偏、低估保護。", "population controls — biased down by care-seeking, under-stating protection."), false],
-    [tr("TND VE ＝ 1 − OR", "TND VE = 1 − OR"), pct(a.ve_tnd), a.interpretation + ci, true],
-    [tr("接種勝算比 OR", "vaccination odds ratio OR"), fmt(a.or_tnd, 2),
-      tr(`檢驗陽性病例 vs 陰性對照的接種勝算比；真值 VE ${pct(a.ve_true)}。`, `vaccination OR, test-positive cases vs test-negative controls; true VE ${pct(a.ve_true)}.`), false],
-    [tr("檢驗者：病例／對照", "tested: cases / controls"), `${a.n_case} / ${a.n_control}`,
-      tr(`共 ${a.n_tested} 人被檢驗。`, `${a.n_tested} people tested in total.`), false],
+    [tr("未調整 TND：1 − OR", "Unadjusted TND: 1 − OR"), pct(a.ve_tnd),
+      a.interpretation, true],
+    [tr("接種勝算比 OR", "Vaccination odds ratio OR"), fmt(a.or_tnd, 3),
+      tr("陽性病例 vs 陰性對照；四格皆加 0.5。", "Positive cases vs negative controls; 0.5 added to all four cells.") +
+      (hasTruth ? tr(` 合成勝算尺度參考值 ${pct(a.ve_true)}。`, ` Simulated odds-scale reference ${pct(a.ve_true)}.`) : ""), false],
+    [tr("檢驗者：病例／對照", "Tested: cases / controls"), `${a.n_case} / ${a.n_control}`,
+      tr(`原始四格：陽性接種／未接種 ${a.table.vax_case}／${a.table.unvax_case}；陰性接種／未接種 ${a.table.vax_ctrl}／${a.table.unvax_ctrl}。`,
+         `Observed cells: positive vaccinated/unvaccinated ${a.table.vax_case}/${a.table.unvax_case}; negative vaccinated/unvaccinated ${a.table.vax_ctrl}/${a.table.unvax_ctrl}.`), false],
+    [tr("一般族群對照示範", "Population-control illustration"), pct(a.ve_naive),
+      hasNaive ? tr("僅有完整合成世代感染狀態時呈現的未調整比較（四格皆加 0.5）；偏誤方向不保證。", "Unadjusted comparison using supplied full synthetic cohort infection status (0.5 added to each cell); the direction of bias is not guaranteed.") + (a.naive_warning ? " " + a.naive_warning : "") :
+      (a.naive_unavailable || tr("無法估計。", "Not estimable.")), false],
   ];
   document.getElementById("tndAnalyzeCards").innerHTML = cards.map(([t, v, desc, hl]) =>
-    `<div class="rc ${hl ? "highlight" : ""}"><h3>${t}</h3><div class="big">${v}</div><p>${desc}</p></div>`
-  ).join("");
+    `<div class="rc ${hl ? "highlight" : ""}"><h3>${t}</h3><div class="big">${v}</div><p>${desc}</p></div>`).join("");
   drawTndAnalyze(a);
 }
 function drawTndAnalyze(a) {
   if (!document.getElementById("tndAnalyzeChart")) return;
-  const labels = [tr("未校正 VE", "naive VE"), "TND VE"];
-  const vals = [a.ve_naive, a.ve_tnd];
+  const labels = [], vals = [], colors = [];
+  if (Number.isFinite(a.ve_naive)) {
+    labels.push(tr("一般族群對照", "population controls")); vals.push(a.ve_naive); colors.push(AMBER);
+  }
+  labels.push(tr("未調整 TND", "unadjusted TND")); vals.push(a.ve_tnd); colors.push(TEAL);
+  const hasTruth = tndState.source === "example_tnd" && Number.isFinite(a.ve_true);
+  const all = hasTruth ? [0, ...vals, a.ve_true] : [0, ...vals];
+  const lo = Math.min(...all), hi = Math.max(...all), span = Math.max(.1, hi - lo);
   Plotly.react("tndAnalyzeChart", [{
-    x: labels, y: vals, type: "bar", marker: { color: [AMBER, TEAL] },
-    text: vals.map((v) => (v * 100).toFixed(0) + "%"), textposition: "outside",
+    x: labels, y: vals, type: "bar", marker: { color: colors },
+    text: vals.map((v) => (v * 100).toFixed(1) + "%"), textposition: "outside",
   }], sceneLayout({
-    height: 300, margin: { t: 22, r: 16, b: 40, l: 52 },
-    yaxis: { title: tr("疫苗效力 VE", "vaccine effectiveness VE"), tickformat: ".0%", range: [0, 0.8] },
-    shapes: [{ type: "line", x0: -0.5, x1: 1.5, y0: a.ve_true, y1: a.ve_true, line: { color: GREEN, width: 2, dash: "dash" } }],
-    annotations: [{ x: 1, y: a.ve_true, text: tr("真值 " + (a.ve_true * 100).toFixed(0) + "%", "truth " + (a.ve_true * 100).toFixed(0) + "%"), showarrow: false, yshift: 11, font: { color: GREEN, size: 10 } }],
+    height: 300, margin: { t: 22, r: 16, b: 40, l: 64 },
+    yaxis: { title: tr("1 − 未調整 OR", "1 − unadjusted OR"), tickformat: ".0%", range: [lo - .1 * span, hi + .15 * span] },
+    shapes: hasTruth ? [{ type: "line", x0: -0.5, x1: labels.length - .5, y0: a.ve_true, y1: a.ve_true, line: { color: GREEN, width: 2, dash: "dash" } }] : [],
+    annotations: hasTruth ? [{ x: labels.length - 1, y: a.ve_true, text: tr("合成參考 ", "simulation reference ") + (a.ve_true * 100).toFixed(0) + "%", showarrow: false, yshift: 11, font: { color: GREEN, size: 10 } }] : [],
   }), SCENE_CFG);
 }
 
-// ④ assumptions
-function initTndAssume() { if (tndAssumeReady) return; tndAssumeReady = true; runTndAssumptions(); }
+// ④ assumptions — same successfully analyzed source, no implicit fallback after upload.
+function initTndAssume() {
+  if (tndAssumeReady) return; tndAssumeReady = true;
+  if (tndState.phase === "idle") loadTndSource(null);
+  else if (state.tndAnalyze && !state.tndDash) runTndAssumptions();
+}
 async function runTndAssumptions() {
-  const src = tndState.source || "example_tnd";
-  let out;
-  try { out = await postJSON(`${API}/api/tnd_assumptions`, { source: src, lang: lang() }); } catch (e) { return; }
-  state.tndDash = out;
-  renderTndAssumptions(out);
+  if (!tndState.source || !state.tndAnalyze) return;
+  clearTndDash();
+  const id = tndState.dashId, source = tndState.source, lng = lang();
+  try {
+    const out = await postJSON(`${API}/api/tnd_assumptions`, { source, lang: lng });
+    if (id !== tndState.dashId || source !== tndState.source || lng !== lang()) return;
+    state.tndDash = out; renderTndAssumptions(out);
+  } catch (e) {
+    if (id !== tndState.dashId || source !== tndState.source || lng !== lang()) return;
+    clearTndDash();
+    document.getElementById("tndAssumeHint").textContent = tr("檢查失敗：", "Checks failed: ") + e.message;
+  }
 }
 function renderTndAssumptions(out) {
   const hint = document.getElementById("tndAssumeHint"); if (hint) hint.classList.add("hidden");
@@ -11313,8 +11376,7 @@ window.addEventListener("iv-lang", async () => {
   if (gmMlCache) drawGmMl(gmMlCache);                  // GM ⑤ ML g-formula (re-render cache)
   if (tndLearnReady) drawSceneTnd();                   // TND ① learn scene
   if (tndPlayReady) refreshTndPlay();                  // TND ② interactive
-  if (tndAnalyzeReady) runTndAnalyze();                // TND ③ analysis + dashboard
-  else if (tndAssumeReady) runTndAssumptions();
+  if (tndAnalyzeReady || tndAssumeReady) runTndAnalyze();  // TND ③ re-render current source + dashboard only
   if (tndMlCache) drawTndMl(tndMlCache);               // TND ⑤ causal-TND ML (re-render cache)
   if (pssaLearnReady) drawScenePssa();                 // PSSA ① learn scene
   if (pssaPlayReady) refreshPssaPlay();                // PSSA ② interactive

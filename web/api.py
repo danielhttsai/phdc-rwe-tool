@@ -1345,13 +1345,16 @@ def _tnd_example() -> dict:
             "synthetic": True, "disclaimer": DISCLAIMER, "preview": df.head(8).to_dict(orient="records"),
         "csv": df.head(2000).to_csv(index=False),
             "story": {"vaccinated": "接種 1／否 0", "tested": "是否因症狀就醫檢驗",
-                      "case": "檢驗陽性＝目標病原 1／陰性＝其他病原 0（僅 tested 者）",
+                      "case": "檢驗陽性＝目標病原 1／陰性＝0（僅 tested 者）",
                       "infected": "真的得到目標病原（供未校正世代對照）"}}
 
 
 def _tnd_analyze(req: dict) -> dict:
-    df = _load_tnd(req.get("source", "example_tnd"))
-    return tnd_core.full_tnd(df, lang=req.get("lang", "zh"))
+    source = req.get("source", "example_tnd")
+    df = _load_tnd(source)
+    # Exact built-in source allowlist; mirror the other API route. Upload IDs never inherit a reference.
+    reference = tnd_gen.VE_TRUE if source in ("example_tnd", "example") else None
+    return tnd_core.full_tnd(df, ve=reference, lang=req.get("lang", "zh"))
 
 
 def _tnd_assumptions(req: dict) -> dict:

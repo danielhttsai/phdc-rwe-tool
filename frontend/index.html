@@ -5301,24 +5301,22 @@ gformula Y A1 L1 A0 L0, ///
   <section id="tndlearn" class="panel">
     <div class="banner" data-en="⚠ The built-in data is <b>purely fictional, synthetic demo data</b>, not real data, for teaching only.">⚠ 本工具的內建資料為<b>純屬虛構的合成示範資料</b>，非真實資料，僅供教學展示。</div>
     <h1 data-en="Test-negative design: estimate vaccine effectiveness among the tested">陰性檢驗設計：在「有來檢驗的人」裡估疫苗效力</h1>
-    <p class="lead" data-en="We want a vaccine's effectiveness (VE) against a <b>target pathogen</b> (say influenza). The trouble is <b>care-seeking</b>: people who readily seek care are <b>both</b> more likely to be vaccinated <b>and</b> more likely to have their infection tested and detected. A naive case-control with general-population controls is biased by this. The <b>test-negative design (TND)</b> compares only <b>among those who sought care and were tested</b>: <b>cases</b> test positive for the target, <b>controls</b> test negative (another pathogen). Because both groups were tested, care-seeking is conditioned out, and the vaccination odds ratio gives <b>VE = 1 − OR</b> (Jackson &amp; Nelson 2013; Sullivan, Tchetgen Tchetgen &amp; Cowling 2016).">
-      我們想估疫苗對<b>目標病原</b>（如流感）的效力 VE。麻煩在<b>就醫傾向</b>：愛就醫的人<b>既</b>較常接種、<b>也</b>較常因症狀就醫而被檢驗、被發現感染。
-      用「一般族群」當對照的未校正病例對照研究，會因此產生系統性偏誤。<b>陰性檢驗設計（TND）</b>只在「<b>有來就醫並檢驗</b>」的人裡比：<b>病例</b>＝目標病原檢驗陽性、
-      <b>對照</b>＝檢驗陰性（其他病原）。因為兩組都來檢驗過，就醫傾向被條件掉，接種勝算比就給出 <b>VE ＝ 1 − OR</b>（Jackson &amp; Nelson 2013；Sullivan, Tchetgen Tchetgen &amp; Cowling 2016）。
+    <p class="lead" data-en="The TND compares people meeting the same clinical eligibility and testing criteria: target-test-positive cases and target-test-negative controls. Comparing vaccination odds within this group can reduce bias related to care-seeking; testing alone does not guarantee exchangeability. Under appropriate assumptions about selection, test accuracy, neutral control illness and confounding, the OR can be used to estimate VE by 1 − OR (Jackson &amp; Nelson 2013; Sullivan, Tchetgen Tchetgen &amp; Cowling 2016).">
+      陰性檢驗設計（TND）比較符合相同臨床納入及檢驗條件的人：目標病原檢驗陽性者為病例，陰性者為對照。在這群人中比較接種勝算，有機會降低就醫傾向偏誤，但受檢本身不保證可交換性。須符合選擇、檢驗準確性、對照疾病中性、混淆等相關假設，才可用 1 − OR 估計疫苗效力（Jackson &amp; Nelson 2013；Sullivan, Tchetgen Tchetgen &amp; Cowling 2016）。
     </p>
     <div class="card scene"><h3 data-en="Care-seeking H drives both vaccination and being tested; TND conditions on 'tested'">就醫傾向 H 同時驅動接種與被檢驗；TND 條件在「有檢驗」上</h3>
       <div id="tndScene" class="chart"></div></div>
     <details class="term">
       <summary data-en="Show terminology">看專有名詞解釋</summary>
       <div class="tdef"><h4>陰性檢驗設計／VE＝1−OR <span class="en">test-negative design / VE = 1 − OR</span></h4>
-        <p data-en="We want to know how much a vaccine cuts your chance of catching a particular bug, say flu. The catch: people who readily go to the doctor are both more likely to have been vaccinated and more likely to have any infection actually tested and recorded — so simply comparing the vaccinated and unvaccinated in the general population mixes up &quot;protection&quot; with &quot;who shows up to be tested.&quot; The test-negative design sidesteps this by only looking at people who already came in with symptoms and got swabbed. Among them, the ones who test positive for the target bug are the &quot;cases&quot; and the ones who test negative (they had some other bug) are the &quot;controls.&quot; Since everyone in both groups cleared the same &quot;bothered to come and get tested&quot; hurdle, that care-seeking habit no longer tilts the comparison. You then ask how the odds of being vaccinated differ between cases and controls — that is the odds ratio (OR) — and effectiveness is VE = 1 − OR. So an OR of 0.4 means the vaccine cut infection by 60% (Jackson &amp; Nelson 2013).">
-          我們想知道疫苗能把你得到某隻病原（例如流感）的機會降低多少。麻煩在於：愛看醫生的人，既比較可能已經接種、也比較可能在生病時真的去檢驗、被記錄到，所以單純在一般族群裡比「接種 vs 沒接種」，會把「保護力」和「誰會跑來被檢驗」攪在一起。陰性檢驗設計的做法是只看那些「已經帶著症狀來、也做了檢驗」的人。在他們之中，驗出目標病原陽性的就是病例，驗出陰性（其實是別的病）的就是對照。因為兩組都跨過了同一道「願意就醫並接受檢驗」的門檻，這個就醫習慣就不再左右比較。接著看病例和對照之間「有接種」的勝算差多少，這個比值就是勝算比（OR），效力就是 VE ＝ 1 − OR。例如 OR ＝ 0.4，代表疫苗把感染降了六成（Jackson &amp; Nelson 2013）。</p></div>
+        <p data-en="Among people meeting a common symptom and testing definition, compare the odds of vaccination in target-positive cases versus target-negative controls. An OR of 0.4 gives an odds-ratio-based 1 − OR of 60%. A causal interpretation requires the design and confounding assumptions; it is not automatically a 60% reduction in population infection risk.">
+          在符合共同症狀與檢驗定義的人中，比較目標檢驗陽性病例與陰性對照的接種勝算。OR＝0.4 時，勝算尺度的 1 − OR 為 60%。若要作因果解讀，仍須滿足設計與混淆假設；不必然代表全族群感染風險下降 60%。</p></div>
       <div class="tdef"><h4>就醫傾向混淆 <span class="en">care-seeking (health-care-seeking) confounding</span></h4>
-        <p data-en="This is the troublemaker the whole design is built to defeat. &quot;Care-seeking&quot; just means how readily a person goes to the doctor — and that single habit pushes on two things at once: people who seek care more are more likely to have been vaccinated in the first place, and they are also more likely to have an infection actually caught and confirmed by a test. Because the same hidden trait feeds both vaccination and being detected, a naïve comparison can make the vaccine look better or worse than it really is even when nobody measured &quot;care-seeking&quot; directly. The test-negative design is engineered precisely to cancel this: by studying only people who already sought care and got tested, it holds that habit roughly constant across cases and controls so it stops distorting the answer.">
-          這就是整個設計專門要對付的麻煩根源。「就醫傾向」說白了就是一個人多容易跑去看醫生，而這單一習慣會同時推動兩件事：愛就醫的人原本就比較可能已經接種，也比較可能在感染時真的被檢驗、被確診。因為同一個看不見的特質同時餵養了「接種」和「被發現」，未校正的比較就可能讓疫苗看起來比實際更好或更差，即使根本沒人直接量過「就醫傾向」。陰性檢驗設計正是為了消掉它而打造：只研究那些已經就醫並做了檢驗的人，讓這個習慣在病例與對照之間大致拉平，就不再扭曲答案。</p></div>
+        <p data-en="Care-seeking can relate both to vaccination and to being tested. A common symptom and testing definition can help limit this bias, but conditioning on testing may also select different participants. The relevant relative selection and confounding assumptions still matter.">
+          就醫傾向可能同時和接種及受檢有關。共同症狀與檢驗定義有助於降低這個偏誤，但條件在受檢也可能造成不同的選入。仍須判斷相對選擇與混淆等假設。</p></div>
       <div class="tdef"><h4>對照疾病中性 <span class="en">neutral control disease</span></h4>
-        <p data-en="The controls are the people who came in, got tested, and turned out to have some other illness — not the target bug. For the design to work, that &quot;other illness&quot; has to be one the vaccine doesn't touch at all; that's what &quot;neutral&quot; means. Think of it as a fair yardstick: it tells you what vaccination looks like among tested people who simply weren't infected by the target. The danger is if the vaccine secretly changes the control illness too — for example by making those other infections more or less likely or more or less testable. Then your yardstick is bent, the controls are contaminated, and the OR (and hence VE) drifts off the truth. This is exactly the kind of thing the ④ checks watch for (see ④, C2).">
-          對照組就是那些來看診、做了檢驗，結果得的是別的病、而非目標病原的人。設計要成立，這個「別的病」必須是疫苗完全碰不到的，這就是「中性」的意思。可以把它想成一把公平的量尺：它告訴你在「有來檢驗但其實沒被目標病原感染」的人裡，接種長什麼樣子。危險在於疫苗若也影響了對照疾病，例如讓那些別的感染變多變少、或變得更容易或更不容易被驗出。那麼這把量尺就彎了、對照被汙染，OR（連帶 VE）就會偏離真值。這正是 ④ 體檢要盯的事（見 ④ C2）。</p></div>
+        <p data-en="Controls are people who met the symptom definition and tested negative for the target pathogen; a specific other pathogen need not be identified. For the design to work, that &quot;other illness&quot; has to be one the vaccine doesn't touch at all; that's what &quot;neutral&quot; means. Think of it as a fair yardstick: it tells you what vaccination looks like among tested people who simply weren't infected by the target. The danger is if the vaccine secretly changes the control illness too — for example by making those other infections more or less likely or more or less testable. Then your yardstick is bent, the controls are contaminated, and the OR (and hence VE) drifts off the truth. This is exactly the kind of thing the ④ checks watch for (see ④, C2).">
+          對照組是符合症狀定義並且目標病原檢驗陰性的人，不必然已確認其他病原。設計要成立，這個「別的病」必須是疫苗完全碰不到的，這就是「中性」的意思。可以把它想成一把公平的量尺：它告訴你在「有來檢驗但其實沒被目標病原感染」的人裡，接種長什麼樣子。危險在於疫苗若也影響了對照疾病，例如讓那些別的感染變多變少、或變得更容易或更不容易被驗出。那麼這把量尺就彎了、對照被汙染，OR（連帶 VE）就會偏離真值。這正是 ④ 體檢要盯的事（見 ④ C2）。</p></div>
     </details>
   </section>
 
@@ -5326,19 +5324,18 @@ gformula Y A1 L1 A0 L0, ///
   <section id="tndplay" class="panel">
     <div class="banner" data-en="⚠ The built-in data is <b>purely fictional, synthetic demo data</b>, not real data, for teaching only.">⚠ 本工具的內建資料為<b>純屬虛構的合成示範資料</b>，非真實資料，僅供教學展示。</div>
     <h1 data-en="Interactive: strengthen care-seeking, watch the naive VE sink but the TND hold">互動：加強就醫傾向，看未校正 VE 下沉、TND 卻穩住</h1>
-    <p class="lead" data-en="Drag the slider for the strength of <b>care-seeking confounding</b> (how strongly the propensity to seek care drives both vaccination and testing). As it grows, the <b>naive case-control VE</b> sinks ever further below the truth (it under-states the protection), while the <b>TND VE</b> stays locked on the true effect. At 0 there is no care-seeking confounding and the two agree.">
-      拉動滑桿改變<b>就醫傾向混淆</b>的強度（就醫傾向同時驅動接種與被檢驗的力道）。強度越大，<b>未校正病例對照 VE</b> 越來越低於真值（低估保護），
-      而 <b>TND VE</b> 始終鎖在真正的效果上。為 0 時沒有就醫傾向混淆、兩者一致。
+    <p class="lead" data-en="In this fixed synthetic scenario, increasing the care-seeking-to-testing coefficient moves the unadjusted population-control comparison farther from the simulated target-infection odds-scale reference. The TND estimate stays near the reference across this grid. This is an illustration under the generator assumptions, not a general guarantee.">
+      在這個固定合成情境中，加強就醫傾向對受檢的影響時，一般族群對照的未調整比較逐漸偏離模擬的目標感染勝算尺度參考值；本表列範圍內 TND 估計接近參考值。這是生成假設下的示範，並非一般保證。
     </p>
     <div class="controls"><label>
       <span data-en="Care-seeking confounding strength:">就醫傾向混淆強度：</span><b id="tndCsVal">1.0</b>
       <input type="range" id="tndCsSlider" min="0" max="1.5" value="1" step="0.05" />
-      <small data-en="0 = care-seeking doesn't differ by vaccination (no confounding). Larger = care-seeking drives vaccination &amp; testing more, so the naive VE is more biased — but the TND holds.">0＝就醫傾向不隨接種而異（無混淆）。越大＝就醫傾向越強地驅動接種與被檢驗，未校正 VE 越偏，但 TND 穩住。</small>
+      <small data-en="0 = care-seeking has no effect on testing in this generator. Larger = stronger care-seeking-to-testing relation.">0＝此生成情境中就醫傾向不影響受檢。越大＝就醫傾向對受檢影響越強。</small>
     </label></div>
     <div class="play-grid">
       <div class="stat"><div class="stat-label" data-en="Naive VE">未校正 VE</div><div class="stat-num" id="tndNaive">–</div><div class="stat-foot" data-en="care-seeking biased">就醫傾向偏</div></div>
-      <div class="stat"><div class="stat-label" data-en="TND VE">TND VE</div><div class="stat-num" id="tndVe">–</div><div class="stat-foot" data-en="recovers truth">還原真值</div></div>
-      <div class="stat"><div class="stat-label" data-en="True VE">真值 VE</div><div class="stat-num" id="tndTrue">–</div><div class="stat-foot" data-en="target">目標</div></div>
+      <div class="stat"><div class="stat-label" data-en="TND VE">TND VE</div><div class="stat-num" id="tndVe">–</div><div class="stat-foot" data-en="near reference in this scenario">此情境接近參考值</div></div>
+      <div class="stat"><div class="stat-label" data-en="Simulated odds-scale reference">模擬勝算尺度參考值</div><div class="stat-num" id="tndTrue">–</div><div class="stat-foot" data-en="target">目標</div></div>
     </div>
     <div id="tndPlayChart" class="chart"></div>
     <p class="caption" id="tndPlayReading"></p>
@@ -5347,9 +5344,8 @@ gformula Y A1 L1 A0 L0, ///
   <!-- ===================== TND ③ 資料分析 ===================== -->
   <section id="tndanalyze" class="panel">
     <h1 data-en="Data analysis: naive case-control vs test-negative design">資料分析：未校正病例對照 vs 陰性檢驗設計</h1>
-    <p class="lead" data-en="Load the built-in cohort (vaccination, whether tested on seeking care, the test result, the true target infection). The tool reports the <b>naive</b> VE (case-control with population controls — biased by care-seeking) and the <b>TND</b> VE = 1 − OR from the vaccination odds ratio of test-positive cases vs test-negative controls, with a 95% CI, plus the 2×2 table behind it.">
-      載入內建世代（接種、就醫時是否被檢驗、檢驗結果、真實的目標感染）。工具回報<b>未校正</b> VE（一般族群對照，被就醫傾向偏）與
-      <b>TND</b> VE ＝ 1 − OR（檢驗陽性病例 vs 陰性對照的接種勝算比），附 95% CI 與背後的 2×2 表。
+    <p class="lead" data-en="Use the built-in synthetic cohort or upload a synthetic CSV. TND requires tested (0/1 for all rows), and vaccinated and case (0/1 among tested rows). Untested records are not test-negative controls. The optional population-control illustration requires complete synthetic latent infected and vaccinated columns across the cohort, without overlapping cases and controls. The built-in example alone has a known odds-scale simulation reference. Results are unadjusted descriptive comparisons, not proof of causal VE.">
+      使用內建合成世代或上傳合成 CSV。TND 需 tested（全列 0/1），以及受檢者的 vaccinated 和 case（0/1）；未受檢者不是陰性對照。一般族群對照示範另需完整合成世代 infected（潛在感染）與 vaccinated，病例與對照不可重疊。僅內建情境有已知勝算尺度模擬參考值。結果為未調整描述性比較，不證明因果疫苗效力。
     </p>
     <div class="datasource">
       <button id="useTndExample" class="btn primary" data-en="Load built-in cohort">載入內建世代範例</button>
@@ -5358,11 +5354,10 @@ gformula Y A1 L1 A0 L0, ///
       <span id="tndDataStatus" class="muted" data-en="No data loaded yet">尚未載入資料</span>
     </div>
     <div id="tndAnalyzeOut" class="hidden">
-      <h2 data-en="Estimates of vaccine effectiveness (VE)">疫苗效力（VE）估計</h2>
+      <h2 data-en="Unadjusted odds-ratio-based estimates">未調整勝算比尺度估計</h2>
       <div class="result-cards" id="tndAnalyzeCards"></div>
       <div id="tndAnalyzeChart" class="chart"></div>
-      <p class="caption" data-en="The naive bar is dragged below the dashed truth line by care-seeking; the TND VE sits on the truth. The 2×2 table shows vaccination among test-positive cases vs test-negative controls.">
-        未校正那條被就醫傾向拉到虛線真值之下；TND VE 落在真值上。2×2 表是檢驗陽性病例與陰性對照的接種分布。</p>
+      <p class="caption" data-en="The observed 2×2 counts exclude untested rows. The teaching estimator adds 0.5 to all four cells and uses an approximate Wald interval. Negative 1 − OR values are shown, not clipped. A reference line is displayed only for the built-in simulation.">原始四格人數排除未受檢列。教學估計器在四格都加 0.5，使用近似 Wald 區間；負值不截去。僅內建模擬情境顯示參考線。</p>
     </div>
   
     <hr class="merge-sep" />
@@ -5371,7 +5366,7 @@ gformula Y A1 L1 A0 L0, ///
          minimal runnable example, not the cited work's code.
          原標註為「出處 — Jackson 與 Nelson（2013，Vaccine）的陰性檢驗設計；在受檢者中做邏輯斯迴歸，疫苗效力 = 1 - 勝算比。」此處程式碼僅為限制於受檢者後的一般邏輯斯迴歸，是依方法描述自行編寫的最小可執行範例，非該文獻提供的程式碼。 -->
     <p class="src-links"><span data-en="Docs &amp; packages:">文件與套件：</span> <a href="https://doi.org/10.1016/j.vaccine.2013.02.053" target="_blank" rel="noopener">Jackson &amp; Nelson 2013 (Vaccine)</a></p>
-    <div class="sas-note" data-en="Complete, runnable on the downloadable <code>tnd_sample.csv</code> (columns: pid, vaccinated, tested, case, infected).">這是可直接在可下載的 <code>tnd_sample.csv</code> 上完整執行的程式（欄位：pid、vaccinated、tested、case、infected）。</div>
+    <div class="sas-note" data-en="Runnable logistic examples on <code>tnd_sample.csv</code>. These illustrate uncorrected logistic OR, not the tool’s add-0.5 estimate; check observed 2×2 support first.">下列可在 <code>tnd_sample.csv</code> 執行，示範未加 0.5 的 logistic OR，與工具的加 0.5 估計不同；先檢查原始四格支撐。</div>
     <div data-lang="sas" class="card"><h3 data-en="SAS — proc logistic">SAS — proc logistic</h3>
       <pre class="sas"><code><span class="cm">/* read CSV */</span>
 proc import datafile="tnd_sample.csv" out=d dbms=csv replace;
@@ -9364,6 +9359,6 @@ teffects aipw (Y x1 x2 x3 x4 x5) (A x1 x2 x3 x4 x5)</code></pre>
 </aside>
 
 <script defer src="i18n.js?v=128"></script>
-<script defer src="app.js?v=132"></script>
+<script defer src="app.js?v=133"></script>
 </body>
 </html>

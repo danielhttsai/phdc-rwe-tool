@@ -1505,18 +1505,26 @@ def tnd_example():
         "n": len(df), "synthetic": True, "disclaimer": DISCLAIMER,
         "preview": df.head(8).to_dict(orient="records"),
         "story": {"vaccinated": "接種 1／否 0", "tested": "是否因症狀就醫檢驗",
-                  "case": "檢驗陽性＝目標病原 1／陰性＝其他病原 0", "infected": "真的得到目標病原（未校正對照用）"},
+                  "case": "檢驗陽性＝目標病原 1／陰性＝0", "infected": "真的得到目標病原（未校正對照用）"},
     })
 
 
 @app.post("/api/tnd_analyze")
 def tnd_analyze(req: TndRequest):
-    return _clean(tnd_core.full_tnd(_load_tnd(req.source), lang=req.lang))
+    try:
+        # Exact built-in source allowlist; mirror the other API route. Upload IDs never inherit a reference.
+        reference = tnd_gen.VE_TRUE if req.source in ("example_tnd", "example") else None
+        return _clean(tnd_core.full_tnd(_load_tnd(req.source), ve=reference, lang=req.lang))
+    except tnd_core.TndInputError as exc:
+        raise HTTPException(422, str(exc)) from None
 
 
 @app.post("/api/tnd_assumptions")
 def tnd_assumptions_check(req: TndRequest):
-    return _clean(tnd_assumptions.run_dashboard(_load_tnd(req.source), lang=req.lang))
+    try:
+        return _clean(tnd_assumptions.run_dashboard(_load_tnd(req.source), lang=req.lang))
+    except tnd_core.TndInputError as exc:
+        raise HTTPException(422, str(exc)) from None
 
 
 @app.get("/api/tnd_interactive")
