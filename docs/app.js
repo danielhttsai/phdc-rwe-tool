@@ -1076,106 +1076,153 @@ async function renderDataPreview(method) {
 // so the existing guards/loops harmlessly no-op.
 const EVALUE_METHODS = [];
 function _evalue(rr) {                       // E-value of a risk ratio
-  rr = (rr > 0 && rr < 1) ? 1 / rr : rr;     // E-value is symmetric: invert protective effects
-  if (!(rr > 1)) return 1;
-  return rr + Math.sqrt(rr * (rr - 1));
+  if (!(Number.isFinite(rr) && rr > 0)) return NaN;
+  const r = rr < 1 ? 1 / rr : rr;
+  // Equivalent to r + sqrt(r*(r-1)), without the intermediate square overflow.
+  return r * (1 + Math.sqrt((r - 1) / r));
 }
-// Convert a reported effect to the approximate risk-ratio scale the E-value uses
-// (VanderWeele & Ding 2017; Mathur et al. EValue package). Ratio measures:
-// RR / rare OR / rare HR ≈ as-is; OR(common)→√OR; HR(common)→(1−0.5^√HR)/(1−0.5^√(1∕HR)).
-// Difference measures need one extra input: SMD d→exp(0.91·d); OLS coef→exp(0.91·coef/SD);
-// RD→(p0+RD)/p0 using the baseline (unexposed) risk p0.
-function _hrToRR(v) { return (1 - Math.pow(0.5, Math.sqrt(v))) / (1 - Math.pow(0.5, Math.sqrt(1 / v))); }
+// Convert the reported effect onto the approximate RR scale (VanderWeele & Ding
+// 2017; Mathur et al. EValue package). RD uses a fixed matching baseline risk,
+// not the package's separate population-standardized RD estimator.
+function _hrToRR(v) {
+  const root = Math.sqrt(v);
+  return Math.expm1(-Math.LN2 * root) / Math.expm1(-Math.LN2 / root);
+}
 function _toRR(v, measure, extra) {
+  if (!Number.isFinite(v)) return NaN;
   switch (measure) {
-    case "smd": return Math.exp(0.91 * v);                       // standardized mean diff (d)
-    case "ols": { const sd = (extra > 0) ? extra : 1; return Math.exp(0.91 * (v / sd)); }
-    case "rd":  { const p0 = (extra > 0 && extra < 1) ? extra : 0.1; const re = p0 + v; return re > 0 ? re / p0 : 1e-4; }
+    case "smd": return Math.exp(0.91 * v);
+    case "ols": return Number.isFinite(extra) && extra > 0 ? Math.exp(0.91 * (v / extra)) : NaN;
+    case "rd": {
+      const p1 = extra + v;
+      return Number.isFinite(extra) && extra > 0 && extra < 1 && p1 > 0 && p1 <= 1 ? p1 / extra : NaN;
+    }
   }
-  if (!(v > 0)) return v;                                        // ratio measures below
+  if (!(v > 0)) return NaN;
   if (measure === "or_common" || measure === "or") return Math.sqrt(v);
   if (measure === "hr_common" || measure === "hr") return _hrToRR(v);
-  return v;                                                      // rr, or_rare, hr_rare
+  if (["rr","or_rare","hr_rare"].includes(measure)) return v;
+  return NaN;
 }
 function _evMeasure(card) { const s = card.querySelector(".ev-measure"); return s ? s.value : "rr"; }
-function _evExtra(card) { const e = card.querySelector(".ev-extra"); const v = e ? parseFloat(e.value) : NaN; return isFinite(v) ? v : 0; }
-// Difference measures need an extra field; show it with the right label, hide otherwise.
+function _evNumber(card, sel) {
+  const e = card.querySelector(sel);
+  if (!e) return null;
+  if (e.validity && e.validity.badInput) return NaN;
+  const raw = String(e.value).trim();
+  if (!raw) return null;
+  return /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(raw) ? Number(raw) : NaN;
+}
+// Difference measures require explicit extra inputs; never carry P0 into SD.
 function _evSyncExtra(card) {
   const wrap = card.querySelector(".ev-extra-wrap"); if (!wrap) return;
   const m = _evMeasure(card), lab = wrap.querySelector(".ev-extra-label");
   const cfg = {
-    rd:  { zh: "未暴露組的基準風險 P₀", en: "Baseline risk in the unexposed (P₀)", val: "0.1" },
-    ols: { zh: "結果的標準差 SD", en: "SD of the outcome", val: "1" },
+    rd:  { zh: "未暴露組的基準風險 P₀", en: "Baseline risk in the unexposed (P₀)" },
+    ols: { zh: "結果的標準差 SD", en: "SD of the outcome" },
   }[m];
+  const inp = card.querySelector(".ev-extra");
   if (cfg) {
     wrap.style.display = "";
-    if (lab) { lab.textContent = cfg.zh; lab.setAttribute("data-en", cfg.en); }
-    const inp = card.querySelector(".ev-extra");
-    if (inp && (m === "rd") !== (inp.dataset.kind === "rd")) { inp.value = cfg.val; inp.dataset.kind = m; }
+    if (lab) lab.textContent = tr(cfg.zh, cfg.en);
+    if (inp && inp.dataset.kind !== m) { inp.value = ""; inp.dataset.kind = m; }
   } else {
     wrap.style.display = "none";
+    if (inp) { inp.value = ""; inp.dataset.kind = ""; }
   }
 }
-function _evRecompute(card) {
-  const num = (sel, d) => { const v = parseFloat(card.querySelector(sel).value); return isFinite(v) ? v : d; };
-  const rawRr = num(".ev-rr", 2), rawCi = num(".ev-ci", 1.4), eu = num(".ev-eu", 2), ud = num(".ev-ud", 2);
-  const m = _evMeasure(card), ex = _evExtra(card);
-  const rr = _toRR(rawRr, m, ex), ci = _toRR(rawCi, m, ex);   // convert to the approximate RR scale
-  card.querySelector(".ev-euv").textContent = eu.toFixed(1);
-  card.querySelector(".ev-udv").textContent = ud.toFixed(1);
-  const ev = _evalue(rr).toFixed(2), evci = _evalue(ci).toFixed(2);
-  card.querySelector(".ev-out").innerHTML = tr(
-    `一個未測混淆要<b>同時</b>和「接種」與「結果」各關聯到風險比 ≥ <b>${ev}</b>，才足以把這個效果完全解釋掉（把 RR 推回 1）；只要各關聯 ≥ <b>${evci}</b>，就能把信賴區間推到涵蓋 1（不再顯著）。<b>E-value 越大＝結果越穩</b>，越難被未測混淆推翻。`,
-    `An unmeasured confounder would have to be associated with <b>both</b> vaccination and the outcome by a risk ratio ≥ <b>${ev}</b> (each) to fully explain away this effect (push the RR to 1); only ≥ <b>${evci}</b> is needed to push the CI to include 1. <b>A bigger E-value = a more robust result</b> — harder for unmeasured confounding to overturn.`);
-  const B = (eu * ud) / (eu + ud - 1);       // Ding–VanderWeele bounding factor
+function _evSnapshot(card) {
+  const m = _evMeasure(card), rawRr = _evNumber(card, ".ev-rr"), rawCi = _evNumber(card, ".ev-ci"), ex = _evNumber(card, ".ev-extra");
+  const eu = _evNumber(card, ".ev-eu"), ud = _evNumber(card, ".ev-ud");
+  const fail = (zh, en) => ({ ok:false, zh, en, eu, ud });
+  if (!Number.isFinite(rawRr)) return fail("請輸入有效的點估計值。", "Enter a finite point estimate.");
+  if (rawCi !== null && !Number.isFinite(rawCi)) return fail("請輸入有效的 CI 端點，或留空。", "Enter a finite CI limit, or leave it blank.");
+  if (m === "ols" && !(Number.isFinite(ex) && ex > 0)) return fail("OLS 需要明確輸入大於 0 的 SD。", "OLS requires an explicitly entered SD greater than 0.");
+  if (m === "rd" && !(Number.isFinite(ex) && ex > 0 && ex < 1)) return fail("RD 需要明確輸入介於 0 與 1 之間（不含端點）的基準風險。", "RD requires an explicitly entered baseline risk strictly between 0 and 1.");
+  const rr = _toRR(rawRr, m, ex), suppliedCI = rawCi === null ? null : _toRR(rawCi, m, ex);
+  if (m === "rd" && (!(Number.isFinite(rr) && rr > 0) || (suppliedCI !== null && !(Number.isFinite(suppliedCI) && suppliedCI > 0))))
+    return fail("RD 加上基準風險須大於 0 且不超過 1；零風險不適用此有限 RR 計算。", "RD plus baseline risk must be greater than 0 and at most 1; zero risk is outside this finite RR calculation.");
+  if (!(Number.isFinite(rr) && rr > 0) || (suppliedCI !== null && !(Number.isFinite(suppliedCI) && suppliedCI > 0)))
+    return fail("效果量必須能轉換成有限且大於 0 的 RR。", "The effect measure must convert to a positive, finite RR.");
+  const rawNull = ["smd","rd","ols"].includes(m) ? 0 : 1;
+  if (rawCi !== null && ((rawRr > rawNull && rawCi > rawRr) || (rawRr < rawNull && rawCi < rawRr)))
+    return fail("CI 請輸入朝向虛無值的端點（估計高於虛無值時取下限；低於時取上限）。", "Enter the CI limit toward the null (lower limit for an estimate above the null; upper limit for an estimate below it).");
+  const includesNull = rawCi !== null && ((rawRr >= rawNull && rawCi <= rawNull) || (rawRr <= rawNull && rawCi >= rawNull) || rawRr === rawNull);
+  const ci = rawCi === null ? null : includesNull ? 1 : suppliedCI;
+  const ev = _evalue(rr), evci = ci === null ? null : _evalue(ci);
+  if (!Number.isFinite(ev) || (evci !== null && !Number.isFinite(evci)))
+    return fail("此效果量超出有限 E-value 的數值範圍。", "The effect size is outside the finite numerical range of the E-value.");
+  if (!(Number.isFinite(eu) && eu >= 1 && eu <= 6 && Number.isFinite(ud) && ud >= 1 && ud <= 6))
+    return fail("混淆關聯強度必須介於 1 與 6。", "Confounder associations must be between 1 and 6.");
+  const B = (eu * ud) / (eu + ud - 1);
   const adj = rr >= 1 ? rr / B : rr * B;
-  const overturned = rr >= 1 ? adj <= 1 : adj >= 1;
-  card.querySelector(".ev-verdict").innerHTML = tr(
-    `這個強度的混淆（界限因子 B＝${B.toFixed(2)}）最多把 RR 從 ${rr} 拉到 <b>${adj.toFixed(2)}</b> → ` +
-      (overturned ? `<b style="color:#b91c1c">足以推翻（跨過 1）</b>` : `<b style="color:#1d6f57">仍在 1 的同側，結果存活</b>`),
-    `Confounding this strong (bias factor B = ${B.toFixed(2)}) can move the RR from ${rr} only as far as <b>${adj.toFixed(2)}</b> → ` +
-      (overturned ? `<b style="color:#b91c1c">enough to overturn it (crosses 1)</b>` : `<b style="color:#1d6f57">still on the same side of 1 — the result survives</b>`));
+  return { ok:true, rr, ci, ev, evci, includesNull, eu, ud, B, adj, overturned:rr !== 1 && (rr >= 1 ? adj <= 1 : adj >= 1), m };
 }
-// Standalone E-value method (② interactive). The "explain-away" plot: for a target
-// risk ratio R, the (RR_EU, RR_UD) confounder pairs that just push the effect to the
-// null satisfy the bounding factor B = R, i.e. RR_UD = R(a−1)/(a−R) for a > R. The
-// E-value is where that curve meets the diagonal (RR_EU = RR_UD).
+const _evFmt = v => (Math.abs(v) >= 1e6 || (Math.abs(v) > 0 && Math.abs(v) < 0.005)) ? v.toExponential(2) : v.toFixed(2);
+function _evRecompute(card, state = _evSnapshot(card)) {
+  card.querySelector(".ev-euv").textContent = Number.isFinite(state.eu) ? state.eu.toFixed(1) : "—";
+  card.querySelector(".ev-udv").textContent = Number.isFinite(state.ud) ? state.ud.toFixed(1) : "—";
+  if (!state.ok) {
+    card.querySelector(".ev-out").textContent = tr(state.zh,state.en);
+    card.querySelector(".ev-verdict").textContent = "";
+    return;
+  }
+  const { rr, ev, evci, includesNull, B, adj, overturned, m } = state;
+  const ciText = evci === null ? tr("未輸入 CI 端點，不計算 CI 的 E-value。", "No CI limit entered; CI E-value not calculated.") :
+    includesNull ? tr("CI 已涵蓋虛無值；CI 的 E-value = <b>1.00</b>。", "The CI already includes the null; its E-value = <b>1.00</b>.") :
+      tr("朝向虛無值的 CI 端點之 E-value = <b>" + _evFmt(evci) + "</b>。", "E-value for the CI limit toward the null = <b>" + _evFmt(evci) + "</b>.");
+  const rdNote = m === "rd" ? tr(" 此為固定相符基準風險的 RR 轉換，非 population-standardized RD 的 E-value。", " This is an RR conversion using a fixed matching baseline risk, not the population-standardized RD E-value.") : "";
+  card.querySelector(".ev-out").innerHTML = (rr === 1 ?
+    tr("RR 尺度上的點估計為 1；E-value = <b>1.00</b>。", "The RR-scale point estimate is 1; E-value = <b>1.00</b>.") :
+    tr("在已測共變項之外，若未測混淆與暴露及結果的風險比關聯強度相等，各需達 <b>" + _evFmt(ev) + "</b> 才可能將效果推至虛無值；不等強度的組合見圖。",
+      "Conditional on measured covariates, if unmeasured-confounding associations with exposure and outcome are equally strong, each would need a risk ratio of <b>" + _evFmt(ev) + "</b> to potentially move the estimate to the null. Unequal strengths can trade off (see chart).")) + " " + ciText + rdNote;
+  card.querySelector(".ev-verdict").innerHTML = rr === 1 ? tr("RR 尺度上的點估計已為 1。", "The RR-scale point estimate is already 1.") : tr(
+    "這個強度的混淆（界限因子 B＝" + _evFmt(B) + "）朝虛無值的界限可將 RR " + _evFmt(rr) + " 推至 <b>" + _evFmt(adj) + "</b> → " +
+      (overturned ? '<b style="color:#b91c1c">可達或跨過 1</b>' : '<b style="color:#1d6f57">仍在 1 的同側</b>'),
+    "Confounding this strong (bias factor B = " + _evFmt(B) + ") bounds the RR toward the null from " + _evFmt(rr) + " to <b>" + _evFmt(adj) + "</b> → " +
+      (overturned ? '<b style="color:#b91c1c">can reach or cross 1</b>' : '<b style="color:#1d6f57">still on the same side of 1</b>'));
+}
+// Threshold contour B=R. Use the very same validated snapshot as the text.
 let evaluePlayReady = false;
-function drawEvalueChart(card) {
+function drawEvalueChart(card, state = _evSnapshot(card)) {
   const el = document.getElementById("evalueChart"); if (!el) return;
-  const num = (s, d) => { const v = parseFloat(card.querySelector(s).value); return isFinite(v) ? v : d; };
-  const m = _evMeasure(card), ex = _evExtra(card);
-  let rr = _toRR(num(".ev-rr", 2), m, ex), ci = _toRR(num(".ev-ci", 1.4), m, ex);   // → approx RR scale
-  rr = (rr > 0 && rr < 1) ? 1 / rr : rr;                 // E-value is symmetric
-  ci = (ci > 0 && ci < 1) ? 1 / ci : ci;
-  const eu = num(".ev-eu", 2), ud = num(".ev-ud", 2);
-  const AMAX = Math.max(8, Math.ceil(_evalue(rr)) + 2);
+  if (!state.ok || state.ev > 100) {
+    // Operational plotting limit only; no change/cap to the numeric E-value.
+    const msg = state.ok ? tr("E-value > 100：省略圖形，數值仍如上顯示。", "E-value > 100: plot omitted; numerical result shown above.") : tr("請先修正輸入。", "Correct the inputs first.");
+    Plotly.react(el, [], sceneLayout({height:360,showlegend:false,xaxis:{visible:false},yaxis:{visible:false},
+      annotations:[{xref:"paper",yref:"paper",x:0.5,y:0.5,text:msg,showarrow:false}]}), SCENE_CFG);
+    return;
+  }
+  let { rr, ci, ev:E, evci, eu, ud, overturned } = state;
+  rr = rr < 1 ? 1 / rr : rr;
+  ci = ci !== null && ci < 1 ? 1 / ci : ci;
+  const AMAX = Math.max(8, Math.ceil(E) + 2);
   const curve = (R) => { const x = [], y = []; if (!(R > 1)) return { x, y };
     for (let a = R + 0.02; a <= AMAX; a += 0.04) { const b = R * (a - 1) / (a - R); if (b > 0 && b <= AMAX) { x.push(a); y.push(b); } } return { x, y }; };
-  const cRR = curve(rr), cCI = curve(ci), E = _evalue(rr);
-  const B = (eu * ud) / (eu + ud - 1), overturns = (rr >= 1) ? (rr / B <= 1) : (rr * B >= 1);
+  const cRR = curve(rr), cCI = curve(ci);
   const traces = [
     { x: cRR.x, y: cRR.y, mode: "lines", name: tr("把估計推到 1 的門檻", "pushes estimate to 1"), line: { color: "#b91c1c", width: 2.5 } },
   ];
   if (cCI.x.length) traces.push({ x: cCI.x, y: cCI.y, mode: "lines", name: tr("把 CI 推到 1", "pushes CI to 1"), line: { color: "#d97706", width: 2, dash: "dot" } });
-  traces.push({ x: [E], y: [E], mode: "markers+text", name: "E-value", text: [` E=${E.toFixed(2)}`], textposition: "top right", textfont: { color: "#b91c1c" }, marker: { color: "#b91c1c", size: 11, symbol: "diamond" } });
-  traces.push({ x: [eu], y: [ud], mode: "markers", name: tr("你設的混淆", "your confounder"), marker: { color: overturns ? "#b91c1c" : "#1d6f57", size: 14, line: { color: "#fff", width: 1.5 } } });
+  traces.push({ x: [E], y: [E], mode: "markers+text", name: "E-value", text: [" E=" + _evFmt(E)], textposition: "top right", textfont: { color: "#b91c1c" }, marker: { color: "#b91c1c", size: 11, symbol: "diamond" } });
+  if (evci !== null && evci > 1) traces.push({ x: [evci], y: [evci], mode: "markers+text", name: tr("CI 的 E-value", "CI E-value"), text: [" CI E=" + _evFmt(evci)], textposition: "bottom right", textfont: { color: "#d97706" }, marker: { color: "#d97706", size: 9, symbol: "diamond" } });
+  traces.push({ x: [eu], y: [ud], mode: "markers", name: tr("你設的混淆", "your confounder"), marker: { color: rr === 1 ? "#64748b" : overturned ? "#b91c1c" : "#1d6f57", size: 14, line: { color: "#fff", width: 1.5 } } });
   Plotly.react(el, traces, sceneLayout({
     height: 360, showlegend: true, legend: { orientation: "h", y: 1.13 },
-    xaxis: { title: tr("混淆 ↔ 暴露（RR_EU）", "confounder ↔ exposure (RR_EU)"), range: [1, AMAX], dtick: 1 },
-    yaxis: { title: tr("混淆 ↔ 結果（RR_UD）", "confounder ↔ outcome (RR_UD)"), range: [1, AMAX], dtick: 1 },
+    xaxis: { title: tr("混淆 ↔ 暴露（RR_EU）", "confounder ↔ exposure (RR_EU)"), range: [1, AMAX], dtick: Math.max(1, Math.ceil(AMAX / 10)) },
+    yaxis: { title: tr("混淆 ↔ 結果（RR_UD）", "confounder ↔ outcome (RR_UD)"), range: [1, AMAX], dtick: Math.max(1, Math.ceil(AMAX / 10)) },
   }), SCENE_CFG);
 }
 function initEvaluePlay() {
   const card = document.getElementById("evalueCard"); if (!card) return;
+  const redraw = () => { _evSyncExtra(card); const state = _evSnapshot(card); _evRecompute(card,state); drawEvalueChart(card,state); };
   if (!evaluePlayReady) {
     evaluePlayReady = true;
     card.querySelectorAll("input, select").forEach((inp) => {
-      const redraw = () => { _evSyncExtra(card); _evRecompute(card); drawEvalueChart(card); };
       inp.addEventListener("input", redraw); inp.addEventListener("change", redraw);
     });
   }
-  _evSyncExtra(card); _evRecompute(card); drawEvalueChart(card);
+  redraw();
 }
 // ⑤ array approach (Schneeweiss 2006): a single binary unmeasured confounder with
 // prevalence P1 (exposed) / P0 (unexposed) and outcome RR_CD biases the RR by the
@@ -11082,7 +11129,7 @@ window.addEventListener("iv-lang", async () => {
   initHome();                                      // rebuild the home grid in the new language
   initGlossary();                                  // rebuild the glossary in the new language
   if ((SUB_GROUPS[curSub] || []).includes("learn")) renderQuiz(curMethod);   // rebuild the quiz in the new language
-  { const ec = document.getElementById("evalueCard"); if (ec) { _evRecompute(ec); drawEvalueChart(ec); } } // E-value ② re-render
+  { const ec = document.getElementById("evalueCard"); if (ec) { _evSyncExtra(ec); const snapshot = _evSnapshot(ec); _evRecompute(ec,snapshot); drawEvalueChart(ec,snapshot); } } // E-value ② re-render
   if (evalueArrayReady) refreshEvalueArray();           // QBA ④ array-approach re-render
   if (mcdaReady) refreshMcda();                         // MCDA ② ranking re-render
   if (fsqcaReady) refreshFsqca();                       // fsQCA ② sufficiency re-render

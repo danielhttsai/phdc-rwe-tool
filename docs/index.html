@@ -5998,7 +5998,7 @@ margins, dydx(A) subpop(if S==0)</code></pre>
     <div class="card scene evalue-card" id="evalueCard">
       <h3 data-en="B · The E-value — how strong would a confounder have to be?">B · E-value：混淆要多強才推翻得了？</h3>
       <div class="ev-inputs">
-        <label data-en="Outcome type">結果（效果量）類型
+        <label><span data-en="Outcome type">結果（效果量）類型</span>
           <select class="ev-measure">
             <option value="rr" data-en="Relative risk / rate ratio">相對風險／率比 RR</option>
             <option value="or_rare" data-en="Odds ratio (outcome prevalence &lt;15%)">勝算比 OR（結果盛行率 &lt;15%）</option>
@@ -6006,20 +6006,21 @@ margins, dydx(A) subpop(if S==0)</code></pre>
             <option value="hr_rare" data-en="Hazard ratio (outcome prevalence &lt;15%)">風險比 HR（結果盛行率 &lt;15%）</option>
             <option value="hr_common" data-en="Hazard ratio (outcome prevalence &gt;15%)">風險比 HR（結果盛行率 &gt;15%）</option>
             <option value="smd" data-en="Standardized mean difference (d)">標準化平均差 d</option>
-            <option value="rd" data-en="Risk difference">風險差 RD</option>
+            <option value="rd" data-en="Risk difference (fixed baseline risk → RR)">風險差 RD（固定基準風險轉換為 RR）</option>
             <option value="ols" data-en="Linear regression coefficient">線性迴歸係數</option>
           </select>
         </label>
-        <label data-en="Point estimate">點估計值<input type="number" class="ev-rr" step="0.05" value="2.0"></label>
-        <label data-en="CI limit nearest the null">信賴區間靠近虛無值的那端<input type="number" class="ev-ci" step="0.05" value="1.4"></label>
-        <label class="ev-extra-wrap" style="display:none"><span class="ev-extra-label" data-en="extra">extra</span><input type="number" class="ev-extra" step="0.01" value="0.1"></label>
+        <label><span data-en="Point estimate">點估計值</span><input type="number" class="ev-rr" step="0.05" value="2.0"></label>
+        <label><span data-en="CI limit toward the null (optional)">朝虛無值的 CI 端點（選填）</span><input type="number" class="ev-ci" step="0.05" value="1.4"></label>
+        <label class="ev-extra-wrap" style="display:none"><span class="ev-extra-label"></span><input type="number" class="ev-extra" step="0.01" value=""></label>
       </div>
+      <p class="caption" data-en="Use the lower CI limit when the estimate is above the null and the upper limit when below. If the interval includes the null, enter that directional limit or the null itself (1 for ratios; 0 for RD, d, and OLS). Leave the CI field blank for a point-estimate-only E-value.">點估計高於虛無值時填 CI 下限，低於時填上限。若區間涵蓋虛無值，可填該端點或虛無值（比值為 1；RD、d、OLS 為 0）。CI 留空則僅計算點估計的 E-value。</p>
       <p class="ev-out"></p>
       <div id="evalueChart" class="chart" style="height:360px"></div>
       <h4 data-en="Try it: a hypothetical unmeasured confounder">試試看：一個假想的未測混淆</h4>
       <div class="ev-sliders">
-        <label data-en="Confounder ↔ exposure (RR_EU)">混淆 ↔ 暴露（RR_EU）<input type="range" class="ev-eu" min="1" max="6" step="0.1" value="2"> <b class="ev-euv">2.0</b></label>
-        <label data-en="Confounder ↔ outcome (RR_UD)">混淆 ↔ 結果（RR_UD）<input type="range" class="ev-ud" min="1" max="6" step="0.1" value="2"> <b class="ev-udv">2.0</b></label>
+        <label><span data-en="Confounder ↔ exposure (RR_EU)">混淆 ↔ 暴露（RR_EU）</span><input type="range" class="ev-eu" min="1" max="6" step="0.1" value="2"> <b class="ev-euv">2.0</b></label>
+        <label><span data-en="Confounder ↔ outcome (RR_UD)">混淆 ↔ 結果（RR_UD）</span><input type="range" class="ev-ud" min="1" max="6" step="0.1" value="2"> <b class="ev-udv">2.0</b></label>
       </div>
       <p class="ev-verdict"></p>
       <p class="caption" data-en="E-value = RR + √(RR×(RR−1)); bounding factor B = (RR_EU·RR_UD)/(RR_EU+RR_UD−1). VanderWeele &amp; Ding (2017), Ann Intern Med.">E-value ＝ RR ＋ √(RR×(RR−1))；界限因子（bounding factor）B ＝ (RR_EU·RR_UD)／(RR_EU＋RR_UD−1)。VanderWeele &amp; Ding（2017），Ann Intern Med。</p>
@@ -9359,6 +9360,6 @@ teffects aipw (Y x1 x2 x3 x4 x5) (A x1 x2 x3 x4 x5)</code></pre>
 </aside>
 
 <script defer src="i18n.js?v=128"></script>
-<script defer src="app.js?v=129"></script>
+<script defer src="app.js?v=130"></script>
 </body>
 </html>
