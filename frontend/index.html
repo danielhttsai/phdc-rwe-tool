@@ -1909,25 +1909,31 @@ logit outcome c.exposed##c.period x1 x2, or</code></pre>
     </p>
     <div class="card scene itspower-calc">
       <h3 data-en="How many time points do you need? (Zhang 2011's simulations, made clickable)">要幾個時間點才夠？（把 Zhang 2011 的模擬表做成可以點的）</h3>
-      <p data-en="The paper answers this with twelve tables of simulated power. Pick your scenario and it reads the answer off them: the smallest number of time points that reaches the power you want. Autocorrelation is on the paper's own 0.1 grid, and the sample sizes are the eight it simulated, so nothing here is interpolated beyond what was published.">
-        論文用十二張模擬檢定力表回答這個問題。選你的情境，它直接把答案讀出來：<b>達到你要的檢定力，最少需要幾個時間點</b>。自相關用的是論文自己的 0.1 刻度，點數也是它模擬的那八個，所以這裡沒有任何超出原文的內插。
+      <p data-en="Explore twelve published AR(1) simulation tables, or use a single nonzero effect to select a reference table. Results are the first evaluated size meeting the target, not an exact required sample size. No power is interpolated or extrapolated.">
+        瀏覽十二張已發表的 AR(1) 模擬表，或根據單一非零效果選擇參考表。結果是第一個達標的表列規模，不是精確所需樣本數；不內插或外推檢定力。
       </p>
       <div class="controls itspower-controls">
-        <label><span data-en="Effect size (level change + per-unit trend change, over the series SD):">效果量（水準變化＋每單位趨勢變化，除以序列標準差）：</span>
-          <select id="itsPowEs">
-            <option value="0.5" data-en="0.5 — small">0.5，小</option>
-            <option value="1.0" selected data-en="1.0 — moderate">1.0，中等</option>
+        <label><span data-en="Lookup mode:">查表模式：</span>
+          <select id="itsPowMode">
+            <option value="calculated" selected data-en="Single-effect reference from inputs">依輸入選單參數參考表</option>
+            <option value="manual" data-en="Explore published scenarios manually">手動瀏覽論文情境</option>
+          </select>
+        </label>
+        <label><span data-en="Tabulated effect size (manual selection or calculated reference):">表列效果量（手動選擇或計算所得參考值）：</span>
+          <select id="itsPowEs" disabled>
+            <option value="0.5" selected data-en="0.5 — small">0.5，小</option>
+            <option value="1.0" data-en="1.0 — moderate">1.0，中等</option>
             <option value="2.0" data-en="2.0 — large">2.0，大</option>
           </select>
-          <small data-en="Not sure? Work it out from your own numbers below.">不確定填哪個？用下面的三個數字算出來。</small>
+          <small data-en="Manual mode permits all published scenarios; calculated mode selects only a single-parameter reference.">手動模式可選所有論文情境；計算模式只選單參數參考表。</small>
         </label>
       </div>
 
       <details class="term itspow-es" open>
         <summary data-en="Work out your effect size from numbers you actually have">用你手上的數字把效果量算出來</summary>
         <div class="tdef">
-          <p data-en="Effect size here is not &quot;a 20% drop&quot;. It is how big the change is <b>relative to how noisy the series already is</b>: (expected level change + expected change per period) divided by the standard deviation of the outcome around its pre-intervention trend. The same absolute change counts for much less on a jumpy series. Fill in what you can estimate from your own data or from the literature.">
-            這裡的效果量不是「掉了兩成」，而是<b>變化相對於這條線本來就有多吵</b>：（預期的水準變化＋預期的每期趨勢變化）÷（結果在介入前趨勢周圍的標準差）。同樣的絕對變化，放在一條上下跳動很大的線上就不值錢。下面填你從自己的資料或文獻估得出來的數字。
+          <p data-en="Calculated mode applies only when exactly one of the level change and unit trend change is nonzero. Divide its absolute magnitude by the positive SD of the outcome around the pre-intervention trend. The joint-effect tables describe the paper's particular 20% level and 80% trend contribution, not an arbitrary pair of changes. Explore them only in manual mode.">
+            計算模式僅適用於水準變化與每期趨勢變化其中一項非零；其絕對值除以介入前趨勢周圍的正標準差。論文組合表為特定的兩成水準、八成趨勢貢獻情境，並非任意兩種變化的組合；請使用手動模式瀏覽。
           </p>
           <div class="controls itspow-es-controls">
             <label><span data-en="Expected level change (the jump at the intervention):">預期的水準變化（介入當下的跳動）：</span>
@@ -1943,9 +1949,9 @@ logit outcome c.exposed##c.period x1 x2, or</code></pre>
 
       <div class="controls itspower-controls">
         <label><span data-en="What you are estimating:">你要估的是：</span>
-          <select id="itsPowParam">
-            <option value="single" data-en="one parameter only">只估一個參數</option>
-            <option value="both" selected data-en="level and trend together">水準與趨勢同時</option>
+          <select id="itsPowParam" disabled>
+            <option value="single" selected data-en="one parameter only">只估一個參數</option>
+            <option value="both" data-en="published 20/80 joint scenario">論文 20/80 組合情境</option>
           </select>
           <small data-en="One parameter = the level jump or the trend change, whichever you care about. Together = the paper's mix of 20% level and 80% trend.">只估一個＝水準跳動或趨勢變化，看你在意哪個；同時＝論文設定的兩成水準、八成趨勢。</small>
         </label>
@@ -1969,8 +1975,8 @@ logit outcome c.exposed##c.period x1 x2, or</code></pre>
       </div>
       <div id="itsPowOut" class="itspower-out"></div>
       <div id="itsPowSurface" class="chart itspow-surface"></div>
-      <p class="caption" data-en="The paper's Figure 1, rotatable: estimated power over autocorrelation and number of time points for the scenario you picked. Drag to turn it. The flat green plane is the power you asked for, so the line where the surface rises through it is your answer; the red dot is the scenario in the panel above. Watch the surface tilt down as autocorrelation goes positive.">
-        這是論文 Figure 1 的可轉動版：在你選的情境下，檢定力隨<b>自相關</b>與<b>時間點數</b>變化的曲面。用滑鼠拖曳可以轉動。<b>綠色平面</b>是你要求的檢定力，曲面從平面下方穿上來的那條界線就是答案；<b>紅點</b>是上面那組設定。把自相關往正的方向看，會看到整片曲面明顯往下沉。
+      <p class="caption" data-en="The surface visualizes the published grid (between-grid lines are graphical only). The green plane is the target; the red point marks the first evaluated size meeting it, or the 72-point reference if none does. Read estimates from the tabulated cells, not from the interpolated surface.">
+        曲面視覺化論文的表列格點（格點間連線僅供視覺呈現）。綠色平面為目標；紅點為第一個達標的表列點數，若均未達標則顯示 72 點參考值。請以表格讀取檢定力，勿從曲面內插估計。
       </p>
       <div id="itsPowChart"></div>
       <p class="caption" data-en="Read off Zhang F, Wagner AK, Ross-Degnan D. J Clin Epidemiol 2011;64(11):1252-1261 (AR(1) tables, 10,000 simulated datasets per scenario, alpha 0.05). It is a lookup, not a substitute for simulating your own series: the tables assume a first-order autoregressive error and a continuous outcome. For count outcomes see Liu 2019.">
@@ -9358,6 +9364,6 @@ teffects aipw (Y x1 x2 x3 x4 x5) (A x1 x2 x3 x4 x5)</code></pre>
 </aside>
 
 <script defer src="i18n.js?v=128"></script>
-<script defer src="app.js?v=131"></script>
+<script defer src="app.js?v=132"></script>
 </body>
 </html>

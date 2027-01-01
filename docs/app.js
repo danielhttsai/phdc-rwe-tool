@@ -5890,79 +5890,92 @@ function itsPowRow() {
   return { row: table ? table[idx] : null, rho: ITS_POW.rho[idx], es: Number(es), param, bal };
 }
 
-// Turn the three numbers a reader can actually estimate into the paper's
-// effect size, then say which simulated table(s) that lands between. The
-// tables are only run at 0.5, 1 and 2, so a value in between is answered by
-// bracketing rather than by interpolating power that was never simulated.
-// applyToSelect: only when the reader is editing the three numbers. Otherwise
-// the computed value would keep overriding a table they picked by hand.
-function renderItsEffectSize(applyToSelect) {
+// The published joint-effect tables are a specific 20/80 scenario, not
+// a general function of two user-entered coefficients. Keep the calculated
+// single-effect reference and the manual published scenarios distinct.
+function renderItsEffectSize() {
   const box = document.getElementById("itsPowEsOut");
-  if (!box) return null;
-  const num = (id) => Number((document.getElementById(id) || {}).value);
-  const lvl = num("itsPowLevel"), trd = num("itsPowTrend"), sd = num("itsPowSd");
-  if (!(sd > 0)) {
-    box.innerHTML = `<p class="muted">${tr("標準差要填大於 0 的數字。", "Enter a standard deviation above 0.")}</p>`;
+  const manual = document.getElementById("itsPowMode").value === "manual";
+  const esEl = document.getElementById("itsPowEs"), paramEl = document.getElementById("itsPowParam");
+  esEl.disabled = paramEl.disabled = !manual;
+  const ids = ["itsPowLevel", "itsPowTrend", "itsPowSd"];
+  ids.forEach(id => { document.getElementById(id).disabled = manual; });
+  if (manual) {
+    if (!["0.5", "1.0", "2.0"].includes(esEl.value)) esEl.value = "0.5";
+    box.innerHTML = `<p class="muted">${tr("手動查表：以下只代表論文中選定的假設情境，不使用上面的數值。", "Manual lookup: the results describe only the selected published scenario, not the numeric inputs above.")}</p>`;
+    return { mode: "manual" };
+  }
+  paramEl.value = "single";
+  const nums = ids.map(id => {
+    const raw = document.getElementById(id).value.trim();
+    return raw === "" ? NaN : Number(raw);
+  });
+  const [lvl, trend, sd] = nums;
+  const reject = (zh, en) => {
+    esEl.value = "";
+    box.innerHTML = `<p class="muted">${tr(zh, en)}</p>`;
     return null;
-  }
-  const es = Math.abs(lvl + trd) / sd;
-  const GRID = [0.5, 1.0, 2.0];
-  const lo = GRID.filter((g) => g <= es).pop();
-  const hi = GRID.find((g) => g >= es);
-  let msg;
-  if (es < 0.5) {
-    msg = tr(`你的效果量是 <b>${es.toFixed(2)}</b>，比論文模擬過的最小值 0.5 還小。下面用 0.5 的表當<b>樂觀上限</b>看：連 0.5 都要那麼多點，你的情境只會更吃力。`,
-             `Your effect size is <b>${es.toFixed(2)}</b>, below the smallest simulated value of 0.5. Read the 0.5 table as an optimistic bound.`);
-    if (applyToSelect) document.getElementById("itsPowEs").value = "0.5";
-  } else if (lo === hi) {
-    msg = tr(`你的效果量是 <b>${es.toFixed(2)}</b>，正好落在論文模擬的 ${lo} 這一格。`,
-             `Your effect size is <b>${es.toFixed(2)}</b>, exactly one of the simulated values (${lo}).`);
-    if (applyToSelect) document.getElementById("itsPowEs").value = lo.toFixed(1);
-  } else if (hi === undefined) {
-    msg = tr(`你的效果量是 <b>${es.toFixed(2)}</b>，比模擬過的最大值 2.0 還大，用 2.0 的表就夠保守了。`,
-             `Your effect size is <b>${es.toFixed(2)}</b>, above the largest simulated value; the 2.0 table is conservative enough.`);
-    if (applyToSelect) document.getElementById("itsPowEs").value = "2.0";
-  } else {
-    msg = tr(`你的效果量是 <b>${es.toFixed(2)}</b>，落在論文模擬的 <b>${lo}</b> 與 <b>${hi}</b> 之間。論文只跑了這幾格，中間沒有模擬過，所以不要內插；` +
-             `規劃時用<b>比較小的那一格（${lo}）</b>，答案才不會太樂觀。下面已經幫你選好 ${lo}。`,
-             `Your effect size is <b>${es.toFixed(2)}</b>, between the simulated <b>${lo}</b> and <b>${hi}</b>. Nothing was simulated in between, so plan with the smaller one (${lo}); it is selected below.`);
-    if (applyToSelect) document.getElementById("itsPowEs").value = lo.toFixed(1);
-  }
-  box.innerHTML = `<p class="itspow-esline">${tr("效果量", "Effect size")} = (${lvl} + ${trd}) ÷ ${sd} = <b>${es.toFixed(2)}</b></p><p>${msg}</p>`;
-  return es;
+  };
+  if (!nums.every(Number.isFinite) || !(sd > 0))
+    return reject("請填寫三個有限數值（零也須明填），且標準差大於 0。", "Enter all three finite values (enter zero explicitly); SD must be positive.");
+  if ((lvl === 0) === (trend === 0))
+    return reject("此模式只適用於一項非零效果（水準或每期趨勢）。若兩者皆有變化或皆為零，不能由這些輸入推定查表結果。請改用手動情境或自行模擬。", "This mode requires exactly one nonzero effect (level or per-period trend). For two nonzero effects or no effect, use a manual scenario or a tailored simulation; no calculated lookup applies.");
+  const es = Math.abs(lvl !== 0 ? lvl : trend) / sd;
+  if (!Number.isFinite(es) || es < 0.5 || es > 2)
+    return reject("效果量超出論文模擬的 0.5–2.0 範圍。請使用手動情境作參考或依研究設計模擬；不外推檢定力。", "Effect size is outside the simulated 0.5–2.0 range. Explore a manual reference scenario or simulate your study; power is not extrapolated.");
+  const grid = [0.5, 1, 2].filter(g => g <= es).pop();
+  esEl.value = grid.toFixed(1);
+  const label = es === grid
+    ? tr("與表中效果量相同。", "The effect size matches a published grid value.")
+    : tr(`採較小的 ${grid} 表作參考，而非估計實際 ${es.toPrecision(4)} 的檢定力；沒有內插。`, `Using the lower ${grid} scenario as a reference, not an estimate of power at the actual ${es.toPrecision(4)}; no interpolation.`);
+  box.innerHTML = `<p class="itspow-esline">${tr("單參數效果量", "Single-parameter effect size")} = ${Math.abs(lvl !== 0 ? lvl : trend)} ÷ ${sd} = <b>${es.toPrecision(4)}</b></p><p>${label}</p>`;
+  return { mode: "calculated", es, grid };
 }
 
-function renderItsPower(applyEs) {
+function clearItsPowerPlots() {
+  const surface = document.getElementById("itsPowSurface");
+  if (surface) {
+    if (typeof Plotly !== "undefined" && typeof Plotly.purge === "function" && surface._fullLayout) Plotly.purge(surface);
+    surface.innerHTML = "";
+  }
+  const chart = document.getElementById("itsPowChart");
+  if (chart) chart.innerHTML = "";
+}
+
+function renderItsPower() {
   const out = document.getElementById("itsPowOut");
   if (!out) return;
-  renderItsEffectSize(applyEs === true);
+  const calculation = renderItsEffectSize();
   const rhoEl = document.getElementById("itsPowRho");
   const target = Number(document.getElementById("itsPowTarget").value);
   document.getElementById("itsPowRhoVal").textContent = Number(rhoEl.value).toFixed(1);
+  if (!calculation) { out.innerHTML = ""; clearItsPowerPlots(); return; }
   const { row, rho, es, param, bal } = itsPowRow();
-  if (!row) { out.innerHTML = ""; return; }
+  if (!row) { out.innerHTML = ""; clearItsPowerPlots(); return; }
   const ns = ITS_POW.ns;
   let need = -1;
   for (let k = 0; k < ns.length; k++) if (row[k] >= target) { need = ns[k]; break; }
   const pct = (v) => Math.round(v * 100) + "%";
 
+  const scenario = param === "both"
+    ? tr("論文的 20% 水準／80% 趨勢組合", "published 20% level / 80% trend scenario")
+    : tr("單參數（水準或趨勢）", "single parameter (level or trend)");
+  const context = tr("參考情境", "Reference scenario") + ": " + scenario + " · " +
+    tr("表列效果量", "tabulated effect size") + " " + es + " · " +
+    tr("自相關", "autocorrelation") + " " + rho.toFixed(1) + " · " +
+    (bal === "equal" ? tr("前後平均分配", "balanced periods") : tr("介入後三分之一", "one-third after"));
   const head = need > 0
-    ? `<div class="itspow-answer ok"><b>${need}</b><span>${tr("個時間點", "time points")}</span></div>`
-    : `<div class="itspow-answer warn"><b>&gt;72</b><span>${tr("這個情境連 72 點都達不到", "not reachable even at 72")}</span></div>`;
+    ? `<div class="itspow-answer ok"><b>${need}</b><span>${tr("個時間點（第一個達標的表列規模）", "time points (first tabulated size meeting target)")}</span></div>`
+    : `<div class="itspow-answer warn"><b>—</b><span>${tr("沒有表列規模達標", "no tabulated size meets target")}</span></div>`;
   const say = need > 0
-    ? tr(`自相關 ${rho.toFixed(1)}、效果量 ${es}、${bal === "equal" ? "前後平均分配" : "介入後只佔三分之一"}的情況下，` +
-         `<b>${need}</b> 個時間點的檢定力是 <b>${pct(row[ns.indexOf(need)])}</b>，是第一個達到 ${pct(target)} 的規模。` +
-         (need >= 48 ? "這已經是四年以上的月資料，規劃時要先確認資料真的追得到那麼長。" : ""),
-         `At autocorrelation ${rho.toFixed(1)}, effect size ${es} and ${bal === "equal" ? "balanced" : "one-third-after"} periods, ` +
-         `<b>${need}</b> points give <b>${pct(row[ns.indexOf(need)])}</b> power, the first size to clear ${pct(target)}.`)
-    : tr(`自相關 ${rho.toFixed(1)}、效果量 ${es} 時，72 個時間點的檢定力也只有 <b>${pct(row[row.length - 1])}</b>。` +
-         `要嘛預期效果其實更大，要嘛就得換設計（加對照組的 ITS、或改用其他準實驗設計），拉長時間解決不了。`,
-         `At autocorrelation ${rho.toFixed(1)} and effect size ${es}, even 72 points reach only <b>${pct(row[row.length - 1])}</b>. ` +
-         `More time will not fix this: either the effect is larger than assumed, or the design needs to change.`);
+    ? tr(`在此論文情境，${need} 點的檢定力為 <b>${pct(row[ns.indexOf(need)])}</b>；是表列第一個達到 ${pct(target)} 的規模。`,
+         `In this published scenario, ${need} points give <b>${pct(row[ns.indexOf(need)])}</b> power, the first evaluated size to meet ${pct(target)}.`)
+    : tr(`在此論文情境，72 點的檢定力為 <b>${pct(row[row.length - 1])}</b>。表中沒有規模達標；72 點以上未評估，需依研究設計模擬，不能推論增加時間一定無效。`,
+         `In this published scenario, 72 points give <b>${pct(row[row.length - 1])}</b> power. No evaluated size meets target; sizes above 72 were not tabulated. Simulate your study rather than concluding longer series cannot help.`);
 
   const cells = ns.map((n, k) =>
     `<td class="${row[k] >= target ? "hit" : ""}">${pct(row[k])}</td>`).join("");
-  out.innerHTML = head + `<p class="itspow-say">${say}</p>` +
+  out.innerHTML = `<p class="itspow-say">${context}</p>` + head + `<p class="itspow-say">${say}</p>` +
     `<div class="table-wrap"><table class="cmp itspow-table"><thead><tr><th>${tr("時間點數", "time points")}</th>` +
     ns.map((n) => `<th>${n}</th>`).join("") + `</tr></thead><tbody><tr><th>${tr("檢定力", "power")}</th>` +
     cells + `</tr></tbody></table></div>`;
@@ -6003,7 +6016,7 @@ function drawItsPowerSurface(target, need, rho, es, param, bal) {
     {
       type: "scatter3d", mode: "markers", x: [xs[rowIdx]], y: [ys[nIdx]], z: [table[rowIdx][nIdx]],
       marker: { size: 6, color: "#b91c1c" },
-      hovertemplate: tr("你的設定", "your pick") + ": " + xs[rowIdx].toFixed(1) + ", " +
+      hovertemplate: (need > 0 ? tr("第一個達標的表列規模", "first tabulated size meeting target") : tr("72 點參考（未達標）", "72-point reference (target unmet)")) + ": " + xs[rowIdx].toFixed(1) + ", " +
         ys[nIdx] + " → %{z:.0%}<extra></extra>",
     },
   ];
@@ -6050,15 +6063,14 @@ function initItsPower() {
   if (!document.getElementById("itsPowOut")) return;
   if (!itsPowerReady) {
     itsPowerReady = true;
-    ["itsPowEs", "itsPowParam", "itsPowBal", "itsPowRho", "itsPowTarget",
+    ["itsPowMode", "itsPowEs", "itsPowParam", "itsPowBal", "itsPowRho", "itsPowTarget",
      "itsPowLevel", "itsPowTrend", "itsPowSd"].forEach((id) => {
       const el = document.getElementById(id);
-      const drivesEs = ["itsPowLevel", "itsPowTrend", "itsPowSd"].includes(id);
-      if (el) el.addEventListener("input", () => renderItsPower(drivesEs));
+      if (el) el.addEventListener("input", () => renderItsPower());
     });
     document.addEventListener("iv-lang", () => { if (document.getElementById("itsPowOut")) renderItsPower(); });
   }
-  renderItsPower(true);
+  renderItsPower();
 }
 
 function initItsPlay() {
